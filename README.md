@@ -1057,6 +1057,12 @@ Puts a card like the ones running and cycling apps share on your photo. Everythi
 
 ---
 
+## Faster video saving
+
+Every tool that saves videos encodes them straight into a WebM or MP4 file where the browser can (Chrome, Edge and other recent browsers), as fast as your computer allows, instead of recording them while they play. Sound effects, music and voices are mixed offline and added the same way. MP4 with sound needs an AAC encoder (Chrome and Edge on Windows and Mac have one). Older browsers, MP4 with sound where there's no AAC encoder, and reels whose sound comes from a video clip still record as they play, as before.
+
+---
+
 ## What's in the files you save
 
 Nothing that points back to you or your originals:

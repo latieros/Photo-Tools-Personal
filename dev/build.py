@@ -2,7 +2,7 @@
 """Photo Tools build helper. The repo's top-level files ARE the site; this only checks, stamps and stages them.
 
   python3 dev/build.py check              consistency checks (run before every commit)
-  python3 dev/build.py stamp              sync the in-Claude tool links and the shared video-saving block (dev/pt-fast.js),
+  python3 dev/build.py stamp              sync the in-Claude tool links and the shared blocks in dev/shared/,
                                           and bump the offline version in sw.js
   python3 dev/build.py artifact           stage the whole site for a Claude test artifact  -> dist/site/
   python3 dev/build.py artifact --tool video-layers.html
@@ -91,11 +91,13 @@ def check():
     expect = version_hash()
     if f"const VERSION='{expect}'" not in SW.read_text(encoding='utf-8'):
         problems.append('sw.js VERSION is out of date: run `python3 dev/build.py stamp` so phones pick up the new files')
-    fb = fast_block()
-    for p in pages:
-        for m in FAST_RE.finditer(read(p)):
-            if m.group(0) != fb:
-                problems.append(f'{p}: the faster video saving block differs from dev/pt-fast.js: run `python3 dev/build.py stamp`')
+    for name, (rx, text) in shared_blocks().items():
+        for p in pages:
+            found = rx.findall(read(p)) if rx.groups == 0 else [m.group(0) for m in rx.finditer(read(p))]
+            if name in REQUIRED_BLOCKS and not found:
+                problems.append(f'{p}: missing the shared block {name} (dev/shared/)')
+            if any(f != text for f in found):
+                problems.append(f'{p}: shared block {name} differs from dev/shared/: run `python3 dev/build.py stamp`')
     if art_maps_stale():
         problems.append('in-Claude tool links (const ART) differ from dev/artifacts.json: run `python3 dev/build.py stamp`')
     if problems:
@@ -119,18 +121,33 @@ def art_maps_stale():
     want = art_literal()
     return any(m.group(0) != want for p in all_pages() for m in ART_RE.finditer(read(p)))
 
-# the faster video saving is one shared block, kept in dev/pt-fast.js and copied into every page that marks a place for it
-FAST_RE = re.compile(r"/\* pt-fast:start.*?/\* pt-fast:end \*/", re.S)
-def fast_block():
-    return (ROOT / 'dev' / 'pt-fast.js').read_text(encoding='utf-8').strip()
+# ---------------------------------------------------------------- shared blocks
+# Code shared by several pages lives once in dev/shared/. `stamp` copies each block into every page that has a place for it;
+# `check` makes sure no copy has drifted. A NAME.js block sits inside a page's script between /* NAME:start ... and /* NAME:end */;
+# a NAME.html block is one <script id="NAME"> or <style id="NAME"> element. Blocks in REQUIRED_BLOCKS must be on every page.
+SHARED = ROOT / 'dev' / 'shared'
+REQUIRED_BLOCKS = {'pt-sw'}
+def shared_blocks():
+    out = {}
+    for f in sorted(SHARED.glob('*')):
+        name, text = f.stem, f.read_text(encoding='utf-8').strip()
+        if f.suffix == '.js':
+            rx = re.compile(r'/\* ' + re.escape(name) + r':start.*?/\* ' + re.escape(name) + r':end \*/', re.S)
+        elif f.suffix == '.html':
+            rx = re.compile(r'<(script|style) id="' + re.escape(name) + r'">.*?</\1>', re.S)
+        else:
+            continue
+        out[name] = (rx, text)
+    return out
 
 def stamp():
     want = art_literal()
-    fb = fast_block()
+    blocks = shared_blocks()
     for p in all_pages():
         html = read(p)
         new = ART_RE.sub(lambda m: want, html)
-        new = FAST_RE.sub(lambda m: fb, new)
+        for rx, text in blocks.values():
+            new = rx.sub(lambda m: text, new)
         if new != html:
             (ROOT / p).write_text(new, encoding='utf-8'); print('updated tool links in', p)
     v = version_hash()  # after the link sync, since it hashes the pages

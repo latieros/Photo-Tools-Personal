@@ -367,6 +367,43 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </div>
 
 <script>
+/* pt-undo:start. Shared: undo and redo. Edit dev/shared/pt-undo.js, then run `python3 dev/build.py stamp`. */
+/* Each tool hands over two things: get() gives its project, set(project) puts one back and redraws. Every change is noted (from the
+   tool's save()); changes close together, like dragging a slider or typing, become one step. The buttons sit next to the tool's name,
+   with Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) as shortcuts; inside a text box those keys keep undoing the typing instead.
+   The project is kept as text. Pictures, videos and other objects that aren't plain data are kept by reference, so undo puts the very
+   same ones back rather than copies. */
+const PTUNDO=(()=>{
+  const MAX=80,refs=[],ids=new Map();let get=null,set=null,snap=null,past=[],future=[],busy=false,timer=0,first=0,bU=null,bR=null;
+  const enc=v=>JSON.stringify(v,(k,x)=>{if(typeof x==='function')return undefined;
+    if(x&&typeof x==='object'&&!Array.isArray(x)){const pr=Object.getPrototypeOf(x);if(pr!==Object.prototype&&pr!==null){let i=ids.get(x);if(i===undefined){i=refs.length;refs.push(x);ids.set(x,i);}return{__ptref:i};}}return x;});
+  const dec=s=>JSON.parse(s,(k,x)=>x&&typeof x==='object'&&typeof x.__ptref==='number'&&Object.keys(x).length===1?refs[x.__ptref]:x);
+  function bar(){if(bU)bU.disabled=!past.length&&!timer;if(bR)bR.disabled=!future.length;}
+  function commit(){clearTimeout(timer);timer=0;first=0;if(!get||busy){bar();return;}let now;try{now=get();}catch(e){bar();return;}
+    if(now!==snap){past.push(snap);if(past.length>MAX)past.shift();future=[];snap=now;}bar();}
+  /* a change happened: it becomes a step once things go quiet for a moment (or after 1.5 seconds of constant change) */
+  function note(){if(!get||busy)return;const t=performance.now();if(!first)first=t;clearTimeout(timer);timer=t-first>1500?(commit(),0):setTimeout(commit,400);bar();}
+  function go(from,to){commit();if(!from.length)return;to.push(snap);snap=from.pop();busy=true;try{set(dec(snap));}catch(e){console.warn('undo',e);}finally{busy=false;}
+    clearTimeout(timer);timer=0;first=0;bar();}
+  const undo=()=>go(past,future),redo=()=>go(future,past);
+  function buttons(){if(document.getElementById('ptUndo'))return;
+    if(!document.getElementById('pt-undo-css')){const st=document.createElement('style');st.id='pt-undo-css';
+      st.textContent='.pt-undo{display:inline-flex;gap:4px;align-self:center;flex:none}.pt-undo button{display:inline-grid;place-items:center;width:34px;height:34px;min-width:0;padding:0;margin:0;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:none;line-height:0}'+
+        '.pt-undo button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.pt-undo button:disabled{opacity:.35;cursor:default}.pt-undo button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pt-undo svg{width:17px;height:17px;display:block}';
+      document.head.append(st);}
+    const ic=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const mk=(id,label,keys,d,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.title=`${label} (${keys})`;b.setAttribute('aria-label',label);b.innerHTML=ic(d);b.onclick=fn;return b;};
+    const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),c=mac?'⌘':'Ctrl+';
+    const w=document.createElement('div');w.className='pt-undo';w.setAttribute('role','group');w.setAttribute('aria-label','Undo and redo');
+    bU=mk('ptUndo','Undo',c+'Z','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',undo);bR=mk('ptRedo','Redo',mac?'⌘⇧Z':'Ctrl+Shift+Z','M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',redo);w.append(bU,bR);
+    const hd=document.querySelector('header'),nav=hd&&hd.querySelector('nav.switch');if(nav)nav.after(w);else if(hd)hd.append(w);bar();}
+  document.addEventListener('keydown',e=>{if(!get||!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=(e.key||'').toLowerCase();if(k!=='z'&&k!=='y')return;
+    const t=e.target;if(t&&(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&!/^(range|checkbox|radio|button|color|file)$/.test(t.type))))return;
+    e.preventDefault();if(k==='y'||e.shiftKey)redo();else undo();});
+  /* o: {get, set}. Call once the tool has loaded your saved work, so the first step starts from there */
+  function init(o){get=()=>enc(o.get());set=o.set;snap=get();past=[];future=[];buttons();}
+  return{init,note,undo,redo,commit};})();
+/* pt-undo:end */
 
 /* ================= phones: a list of choices that slides up, and fold-out sections ================= */
 const phoneMQ=matchMedia('(max-width:900px)'),isPhone=()=>phoneMQ.matches;
@@ -2728,7 +2765,7 @@ const AUTO={db:null,
 AUTO.putVideo=async v=>{const db=AUTO.db||await AUTO.open();if(!db)return;return new Promise(res=>{try{const tx=db.transaction('state','readwrite'),st=tx.objectStore('state');if(v)st.put(v,'video');else st.delete('video');tx.oncomplete=()=>res();tx.onerror=tx.onabort=()=>res();}catch(e){res();}});};
 AUTO.getVideo=async()=>{const db=AUTO.db||await AUTO.open();if(!db)return null;return new Promise(res=>{try{const q=db.transaction('state').objectStore('state').get('video');q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null);}catch(e){res(null);}});};
 let autoReady=false,autoT=0;
-function autosave(){if(!autoReady||S.exporting)return;clearTimeout(autoT);autoT=setTimeout(()=>{AUTO.put(studioDoc()).catch(()=>{});},700);}
+function autosave(){PTUNDO.note();if(!autoReady||S.exporting)return;clearTimeout(autoT);autoT=setTimeout(()=>{AUTO.put(studioDoc()).catch(()=>{});},700);}
 function flushAutosave(){clearTimeout(autoT);return autoReady?AUTO.put(studioDoc()):Promise.resolve();}
 
 
@@ -2796,7 +2833,7 @@ S.src=SAMPLE_IMG;
 syncSaveUI();
 selectTpl('story');
 if(!narrowRail())openCat(catOf(S.tpl));
-AUTO.get().then(async doc=>{if(doc&&doc.app==='photo-frame-studio'&&doc.fields)await applyStudio(doc);}).catch(()=>{}).finally(()=>{autoReady=true;handoffIn();});
+AUTO.get().then(async doc=>{if(doc&&doc.app==='photo-frame-studio'&&doc.fields)await applyStudio(doc);}).catch(()=>{}).finally(()=>{autoReady=true;PTUNDO.init({get:()=>({tpl:S.tpl,fields:S.fields,pos:S.pos,zoom:S.zoom,panX:S.panX,panY:S.panY,src:S.vid?undefined:S.src,src2:S.src2,chatMedia:S.chatMedia,camMedia:S.camMedia,extraMedia:S.extraMedia}),set:d=>{const{src,...rest}=d;Object.assign(S,rest);if(src&&!S.vid)S.src=src;document.getElementById('zoom').value=S.zoom;selectTpl(S.tpl);render();}});handoffIn();});
 /* ---------- switching tools: save first, then go; inside Claude each tool is its own page, so open it in a new tab ---------- */
 (function(){
   const ART={'photo-frame-studio.html':'https://claude.ai/artifact/BTFF4oB7m8EHQMWNwCo2Uw','photo-splitter.html':'https://claude.ai/artifact/ENVcKXEpCdopL6rRfj1fT9','chat-reel.html':'https://claude.ai/artifact/Tzehgnj1qjBYtpZ6oxKAhG','metadata-scrubber.html':'https://claude.ai/artifact/8kwiNFdeFAR3uZ8NTzKVnX','watermark.html':'https://claude.ai/artifact/KY6NSnRSjL5vHT5tjTEZeu','logo-stamp.html':'https://claude.ai/artifact/2Yh6Fzeu5NreCt2QK42NRw','glitch-filter.html':'https://claude.ai/artifact/6BsRKvUZd7igd3rSDzzSTu','double-exposure.html':'https://claude.ai/artifact/RA4aWcy5aKKU527QE8vrFS','duotone.html':'https://claude.ai/artifact/LzJns4RqNHN6K98Pm8QpXX','light-leaks.html':'https://claude.ai/artifact/8hBfKBtiuFV1HJUqDeXJo1','tilt-shift.html':'https://claude.ai/artifact/7speobEVSoD4jTsFzp377n','particle-overlay.html':'https://claude.ai/artifact/6nkwzjmZrE5K8WAxCmADmR','reveal.html':'https://claude.ai/artifact/9QbHP5R5XowVMh1KMSiZtF','layer-reveal.html':'https://claude.ai/artifact/1ED1atdmE6Xwkr6g6YXxyH','jigsaw-puzzle.html':'https://claude.ai/artifact/DgQainthxf2euETN4TuHDc','caption-maker.html':'https://claude.ai/artifact/5E6VdnrgfSVCytQtsQUNVc','background-remover.html':'https://claude.ai/artifact/FzXZ8jMRnT8kFRFXS4G3wF','video-layers.html':'https://claude.ai/artifact/HMnHFrAaDUyaiSg7H8uxwN','delivery-reel.html':'https://claude.ai/artifact/4XzpUcdVZdRCviwGjyvTNQ','live-stream.html':'https://claude.ai/artifact/AbALQMhvHcXwMA7Kk2CThw','visual-novel.html':'https://claude.ai/artifact/GUKwPgmd3o8tZarDH4ygRx','motion-comic.html':'https://claude.ai/artifact/QA3g3sR3Jy4etrFoq8rNBD','outfit-tags.html':'https://claude.ai/artifact/3GUgfTcEMSDbgj5TMVuARd','sfx-maker.html':'https://claude.ai/artifact/REzZEE49rDGsJvLMiHU94S','effect-lines.html':'https://claude.ai/artifact/VjVk1Y38uReCEXRQm4Pkmo','panel-layouts.html':'https://claude.ai/artifact/RW5tZaV6fYwPoei7bXPpkh','bubble-maker.html':'https://claude.ai/artifact/QFhAdXvekc5mfPs9ynJyKX','workout-card.html':'https://claude.ai/artifact/C4EQHPBt22fWpHAazi8gkd'};

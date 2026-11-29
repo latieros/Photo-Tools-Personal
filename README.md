@@ -43,6 +43,8 @@ A small set of personal browser tools for dressing up photos, making short video
 | [Outfit Tags](#outfit-tags) | Reads the outfit in a photo or a piece of anime art and turns it into Danbooru tags or prompts for AI image generators, with characters, series and named outfits. Sends the photo to an AI model to read it. |
 | [Workout Card](#workout-card) | A running-app style card on your photo: distance, pace, time, speed, elevation, heart rate, calories, cadence and steps, a made-up or hand-drawn route, and heart rate, elevation and splits graphs. Save the photo, or the card alone to put on a video. |
 
+**Undo and redo** sit next to the name in Glitch Filter, Workout Card, Photo Frame Studio, Chat Reel, Delivery Reel, Live Stream, Motion Comic and Visual Novel (and in the tools that already had their own), with Ctrl+Z and Ctrl+Shift+Z (⌘Z and ⌘⇧Z on a Mac). Quick bursts of changes, like dragging a slider, count as one step. When a new version of Photo Tools arrives while a page is open, a note offers to reload; your work is saved first.
+
 Every tool has an **All tools** menu next to its name, with the tools grouped as Photos, Photo effects, Words and comics, and Video. Your work is saved before it switches.
 
 ---

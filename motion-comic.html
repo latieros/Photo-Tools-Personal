@@ -691,10 +691,12 @@ function load(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&
 const IDB={db:null,open(){if(IDB.p)return IDB.p;return IDB.p=new Promise(res=>{try{const r=indexedDB.open('motion-comic',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>{IDB.db=r.result;res(r.result);};r.onerror=r.onblocked=()=>res(null);}catch(e){res(null);}});},
   async tx(mode,fn){const db=await IDB.open();if(!db)return null;return new Promise(res=>{try{const t=db.transaction('img',mode),s=t.objectStore('img'),q=fn(s);t.oncomplete=()=>res(q&&'result' in q?q.result:true);t.onerror=t.onabort=()=>res(null);}catch(e){res(null);}});}};
 const putImg=(k,blob)=>IDB.tx('readwrite',s=>blob?s.put(blob,k):s.delete(k));
-function dropImg(id){if(!id)return;delete IMGS[id];putImg(id,null);}
+/* removed pictures stay until the page next opens, so undo can bring them back; then anything nothing uses any more is cleared out */
+async function pruneStore(keepIds){const keys=await IDB.tx('readonly',s=>s.getAllKeys());if(!Array.isArray(keys))return;const keep=new Set(keepIds);for(const k of keys)if(!keep.has(k))putImg(k,null);}
+function dropImg(id){}
 async function loadImg(blob){const im=new Image();im.src=URL.createObjectURL(blob);try{await im.decode();}catch(e){return null;}return im;}
 function imgIds(){const ids=[];P.pages.forEach(pg=>pg.rows.forEach(r=>r.panels.forEach(p=>{if(p.img)ids.push(p.img);(p.layers||[]).forEach(l=>l.img&&ids.push(l.img));})));return ids;}
-async function restoreImgs(){for(const id of imgIds()){if(IMGS[id])continue;const b=await IDB.tx('readonly',s=>s.get(id));if(b){const im=await loadImg(b);if(im)IMGS[id]=im;}}changed();}
+async function restoreImgs(){for(const id of imgIds()){if(IMGS[id])continue;const b=await IDB.tx('readonly',s=>s.get(id));if(b){const im=await loadImg(b);if(im)IMGS[id]=im;}}pruneStore(imgIds());changed();}
 function imgToData(im){if(!im)return null;if(String(im.src).startsWith('data:'))return im.src;try{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return c.toDataURL('image/png');}catch(e){return null;}}
 function dataToImg(d){return new Promise(res=>{if(!d||typeof d!=='string')return res(null);const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=d;});}
 async function dataToBlob(d){try{return await(await fetch(d)).blob();}catch(e){return null;}}

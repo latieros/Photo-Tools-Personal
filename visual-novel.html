@@ -1395,7 +1395,9 @@ async function setImg(holder,file,quiet){let kind=await kindOfFile(file),pre=nul
   if(holder.key){holder.keyColor=null;}delete KEYC[holder.id];await putImg(id,file);if(!quiet)changed();return true;}
 /* a media file can be shared by copies of a character; only delete it when nothing else uses it */
 function isShared(id,except){let n=0;P.chars.forEach(c=>(c.exprs||[]).forEach(e=>{if(e!==except&&e.img===id)n++;}));P.bgs.forEach(b=>{if(b!==except&&b.img===id)n++;});return n>0;}
-function dropImg(id,except){if(!id||isShared(id,except))return;const m=IMGS[id];if(m&&m.videoWidth){m.pause();m.remove();}delete IMGS[id];delete POSTER[id];delete BLOBS[id];if(URLS[id]&&URLS[id].startsWith('blob:'))URL.revokeObjectURL(URLS[id]);delete URLS[id];putImg(id,null);}
+/* removed pictures stay until the page next opens, so undo can bring them back; then anything nothing uses any more is cleared out */
+async function pruneStore(keepIds){const keys=await IDB.tx('readonly',s=>s.getAllKeys());if(!Array.isArray(keys))return;const keep=new Set(keepIds);for(const k of keys)if(!keep.has(k))putImg(k,null);}
+function dropImg(id,except){if(!id||isShared(id,except))return;const m=IMGS[id];if(m&&m.videoWidth)m.pause();}
 /* ---------- backgrounds ---------- */
 function placesPane(p){const grid=h('div',{class:'bgs'});
   Object.entries(BUILTIN_BG).forEach(([k,l])=>{const c=document.createElement('canvas');c.width=192;c.height=108;const g=c.getContext('2d');const sw=W,sh=H;W=1920;H=1080;g.drawImage(builtinBg(k),0,0,192,108);W=sw;H=sh;grid.append(h('div',{class:'bgc'},Object.assign(c,{className:'thumb'}),h('span',{},l)));});
@@ -1438,7 +1440,7 @@ const IS_AUDIO=f=>/^audio\//.test(f.type)||/\.(mp3|ogg|oga|wav|m4a|aac|flac|opus
 async function addSounds(files){const fs=[...files].filter(IS_AUDIO);if(!fs.length){toast('Those aren’t sound files.');return;}let n=0;toast(`Opening ${fs.length} sound${fs.length>1?'s':''}…`);
   for(const f of fs){const id='a_'+rkey();const buf=await decodeSnd(id,f);if(!buf){continue;}P.sounds.push({id,name:f.name.replace(/\.[a-z0-9]+$/i,'').replace(/[_-]+/g,' ').slice(0,40)||'Sound',size:f.size});await putImg(id,f);n++;}
   changed();toast(n===fs.length?`Added ${n} sound${n>1?'s':''}.`:`Added ${n} of ${fs.length}; the rest couldn’t be opened.`);}
-function dropSnd(id){if(!id)return;delete SND[id];putImg(id,null);}
+function dropSnd(id){}
 /* ---------- preview, modes and transport ---------- */
 let PL=null;const state={t:0,playing:false,start:0};let busy=false,raf=0;
 function fitCanvas(){const[w,hh]=SIZES[P.size]||SIZES['16:9'];if(W===w&&H===hh)return;W=w;H=hh;cv.width=w;cv.height=hh;}
@@ -1799,7 +1801,7 @@ function imgIds(){const ids=[];P.chars.forEach(c=>(c.exprs||[]).forEach(e=>e.img
 function kindOfId(id){for(const c of P.chars)for(const e of(c.exprs||[]))if(e.img===id)return e.kind||'image';const b=P.bgs.find(x=>x.img===id);return(b&&b.kind)||'image';}
 const sndIds=()=>(P.sounds||[]).map(x=>x.id);
 async function restoreImgs(){for(const id of imgIds()){if(IMGS[id])continue;const b=await IDB.tx('readonly',s=>s.get(id));if(b){const k=kindOfId(id),r=await loadMedia(b,k);if(r)keepMedia(id,b,k,r);}}
-  for(const id of sndIds()){if(SND[id])continue;const b=await IDB.tx('readonly',s=>s.get(id));if(b)await decodeSnd(id,b);}changed();}
+  for(const id of sndIds()){if(SND[id])continue;const b=await IDB.tx('readonly',s=>s.get(id));if(b)await decodeSnd(id,b);}pruneStore([...imgIds(),...sndIds()]);changed();}
 const blobToData=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(b);});
 /* a picture as a data URL; a GIF or video as its original file */
 async function mediaData(id){if(BLOBS[id]&&kindOfId(id)!=='image')return blobToData(BLOBS[id]);return imgToData(IMGS[id])||(BLOBS[id]?blobToData(BLOBS[id]):null);}

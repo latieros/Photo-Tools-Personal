@@ -368,6 +368,77 @@ function photoColors(){if(photoPal)return photoPal;const c=mkCanvas(24,24),g=c.g
   out.push('#ffffff');return photoPal=out;}
 const palette=()=>(PALS[S.pal]||PALS.neon).c||photoColors();
 
+
+/* ================= the graphics chip ================= */
+/* The heaviest work, done pixel by pixel, runs on the graphics chip through WebGL2 when the browser has it: the main pass (slices
+   pushed sideways, colors pulled apart, stronger colors, the paused and out-of-sync rows), the color smear, the one-color monitor and the
+   curved screen. Each one does exactly what the plain version further down does, so both look the same. Without WebGL2, or for a
+   picture too big for the chip, the plain version runs instead. */
+const GLX=(()=>{try{
+  if(/[?&]nogl\b/.test(location.search))return null;
+  const cvs=document.createElement('canvas'),gl=cvs.getContext('webgl2',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false,depth:false,stencil:false});if(!gl)return null;
+  const MAX=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+  const VS='#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const HEAD='#version 300 es\nprecision highp float;precision highp int;out vec4 o;uniform vec2 size;\n'+
+    /* x and y of this pixel counted from the top left, like the canvas */
+    'ivec2 here(){return ivec2(int(gl_FragCoord.x),int(size.y)-1-int(gl_FragCoord.y));}\nconst vec3 LUM=vec3(.299,.587,.114);\n';
+  const FS={
+    rows:HEAD+`uniform sampler2D src;uniform highp sampler2D rows;uniform vec3 kp;uniform int keep;uniform float sat,con,baseSp;
+ivec2 ri(int y,int k){int i=y*2+k;return ivec2(i-(i/1024)*1024,i/1024);}
+void main(){ivec2 P=here();int W=int(size.x),x=P.x,y=P.y;vec4 a=texelFetch(rows,ri(y,0),0);float lv=texelFetch(rows,ri(y,1),0).x;
+  float sh=a.x,p=a.y+baseSp;int hr=int(a.z),sr=int(a.w);
+  float f=1.;if(keep==1&&(sh!=0.||p!=0.)){vec2 d=vec2(float(x)-kp.x,float(y)-kp.y);f=clamp((length(d)/kp.z-.8)/.4,0.,1.);}
+  int xs=x-hr;if(sh!=0.)xs-=int(floor(sh*f+.5));xs-=W*int(floor(float(xs)/float(W)));
+  int q=p!=0.?int(floor(p*(keep==1?.3+.7*f:1.)+.5)):0;int xr=max(xs-q,0),xb=min(xs+q,W-1);
+  vec3 c=vec3(texelFetch(src,ivec2(xr,sr),0).r,texelFetch(src,ivec2(xs,sr),0).g,texelFetch(src,ivec2(xb,sr),0).b)*255.;
+  float l=dot(c,LUM);vec3 r=(l+(c-l)*sat-128.)*con+128.+lv;o=vec4(clamp(r,0.,255.)/255.,texelFetch(src,P,0).a);}`,
+    smear:HEAD+`uniform sampler2D A;uniform int rad,off,keep;uniform vec3 kp;
+void main(){ivec2 P=here();int W=int(size.x),H=int(size.y),x=P.x,y=P.y,ty=H-1-y;vec4 cur=texelFetch(A,ivec2(x,ty),0);vec3 c=cur.rgb*255.;
+  float f=1.;if(keep==1)f=clamp((length(vec2(float(x)-kp.x,float(y)-kp.y))/kp.z-.8)/.4,0.,1.);if(f<=0.){o=cur;return;}
+  int c0=x-off,lo=clamp(c0-rad,0,W-1),hi=clamp(c0+rad,0,W-1),n=hi-lo+1;vec3 s=vec3(0.);
+  for(int i=0;i<4096;i++){if(i>=n)break;s+=texelFetch(A,ivec2(lo+i,ty),0).rgb;}s=s*255./float(n);
+  float bl=dot(s,LUM),L=dot(c,LUM);vec3 r=c+(L+(s-bl)*.85-c)*f;o=vec4(clamp(r,0.,255.)/255.,cur.a);}`,
+    mono:HEAD+`uniform sampler2D T;uniform vec3 tint;
+void main(){vec4 c=texelFetch(T,here(),0);float L=dot(c.rgb,LUM);L=L*L*(3.-2.*L)*.94+.03;float hi=L>.75?(L-.75)*2.:0.;o=vec4(tint*L+(1.-tint)*hi,c.a);}`,
+    curve:HEAD+`uniform sampler2D T;uniform float k,edgeK,dk;
+void main(){ivec2 P=here();float W=size.x,H=size.y,cx=(float(P.x)+.5)/W*2.-1.,cy=(float(P.y)+.5)/H*2.-1.,s=1.-k+k*(cx*cx+cy*cy),ux=cx*s,uy=cy*s;
+  float e=min((1.-abs(ux))*W*.5,(1.-abs(uy))*H*.5);vec3 bg=vec3(5.,5.,8.)/255.;if(e<=0.){o=vec4(bg,1.);return;}
+  vec2 sp=clamp(vec2((ux+1.)*.5*W-.5,(uy+1.)*.5*H-.5),vec2(0.),vec2(W-1.,H-1.));vec3 col=texture(T,(sp+.5)/size).rgb;
+  float ee=e*edgeK,a=(e<1.5?e/1.5:1.)*(1.-dk*(ee<1.?1.-ee:0.));o=vec4(col*a+bg*(1.-a),1.);}`};
+  const sh=(type,src)=>{const x=gl.createShader(type);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x;};
+  const vs=sh(gl.VERTEX_SHADER,VS),P={};
+  for(const[k,src]of Object.entries(FS)){const pr=gl.createProgram();gl.attachShader(pr,vs);gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,src));gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);
+    if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));P[k]={pr,u:{}};}
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const mkTex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]])gl.texParameteri(gl.TEXTURE_2D,a,b);return t;};
+  const tSrc=mkTex(),tRows=mkTex(),tA=mkTex(),fbo=gl.createFramebuffer();let aW=0,aH=0,rowsBuf=null;
+  const filt=(t,lin)=>{gl.bindTexture(gl.TEXTURE_2D,t);const f=lin?gl.LINEAR:gl.NEAREST;gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);};
+  const upload=(t,img,lin)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);filt(t,lin);};
+  const run=(k,W,H,tex,uni,toTex)=>{const p=P[k];gl.useProgram(p.pr);
+    if(toTex){if(aW!==W||aH!==H){gl.bindTexture(gl.TEXTURE_2D,tA);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);aW=W;aH=H;}
+      gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tA,0);}
+    else gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,W,H);const U=n=>p.u[n]!==undefined?p.u[n]:(p.u[n]=gl.getUniformLocation(p.pr,n));gl.uniform2f(U('size'),W,H);
+    Object.entries(tex).forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(U(n),i);});
+    for(const[n,v]of Object.entries(uni)){const l=U(n);if(typeof v==='number'){if(n==='keep'||n==='rad'||n==='off')gl.uniform1i(l,v);else gl.uniform1f(l,v);}else if(v.length===3)gl.uniform3f(l,v[0],v[1],v[2]);}
+    gl.drawArrays(gl.TRIANGLES,0,6);};
+  /* puts the chip's picture back on the 2D canvas, replacing what was there */
+  const back=g=>{g.save();g.globalCompositeOperation='copy';g.globalAlpha=1;g.filter='none';g.drawImage(cvs,0,0);g.restore();};
+  const size=(W,H)=>{if(cvs.width!==W||cvs.height!==H){cvs.width=W;cvs.height=H;}};
+  return{
+    fits:(W,H)=>!gl.isContextLost()&&W<=MAX&&H<=MAX,
+    /* the main pass, and the smear after it when rad>0 */
+    rows(c,g,W,H,R,o){size(W,H);upload(tSrc,c,false);
+      const n=Math.ceil(H*2/1024)||1;if(!rowsBuf||rowsBuf.length!==1024*n*4)rowsBuf=new Float32Array(1024*n*4);const b=rowsBuf;
+      for(let y=0;y<H;y++){const i=y*8;b[i]=R.sh[y];b[i+1]=R.sp[y];b[i+2]=Math.round(R.hs[y]);b[i+3]=R.srcRow[y];b[i+4]=R.lift[y];}
+      gl.bindTexture(gl.TEXTURE_2D,tRows);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,1024,n,0,gl.RGBA,gl.FLOAT,b);
+      const kp=[o.fx,o.fy,o.R];run('rows',W,H,{src:tSrc,rows:tRows},{kp,keep:o.keep?1:0,sat:o.sat,con:o.con,baseSp:o.baseSp},o.rad>0);
+      if(o.rad>0)run('smear',W,H,{A:tA},{rad:o.rad,off:o.off,keep:o.keep?1:0,kp},false);back(g);},
+    mono(c,g,W,H,tint){size(W,H);upload(tSrc,c,false);run('mono',W,H,{T:tSrc},{tint},false);back(g);},
+    curve(c,g,W,H,k,edgeK,dk){size(W,H);upload(tSrc,c,true);run('curve',W,H,{T:tSrc},{k,edgeK,dk},false);back(g);}};
+}catch(e){return null;}})();
+
 /* ================= the filter ================= */
 /* Draws the photo at W × H with every glitch on it and returns the canvas. All places and sizes are worked out as
    parts of the picture, so a small preview and the full-size save look the same. */
@@ -381,7 +452,7 @@ function glitch(W,H,fr,src){
   const take=(i,salt,slow)=>{if(!anim)return 0;const hold=Math.max(1,Math.round((1+hsh(i,salt)*slow)*(1.8-S.speed*1.6)));return(1+Math.floor(((tk+Math.floor(hsh(i,salt+1)*N))%N)/hold))*7919;};
   const shown=(i,salt,k)=>!anim||hsh(i*131+k,salt+2)<.8;
   const surge=anim?(()=>{const b=hsh(Math.floor(tk/3),99);return 1+S.surge*(b<.2?1:b<.5?-.55:0);})():1,A=S.amt*surge;
-  const c=mkCanvas(W,H),g=c.getContext('2d',{willReadFrequently:true});
+  const useGL=!!GLX&&GLX.fits(W,H),c=mkCanvas(W,H),g=c.getContext('2d',useGL?{}:{willReadFrequently:true});
   g.imageSmoothingQuality='high';g.drawImage(src||IMG,0,0,W,H);
   const keep=S.keep,fxp=S.fx*W,fyp=S.fy*H,R=S.fr*Math.min(W,H);
   /* how much a spot is away from the clear area: 0 inside it, 1 well outside */
@@ -390,7 +461,7 @@ function glitch(W,H,fr,src){
   const ph=anim?tk/N:0,TAU=Math.PI*2;
 
   /* 1. slices pushed sideways, colors pulled apart, and stronger color and contrast, pixel by pixel */
-  const id=g.getImageData(0,0,W,H),d=id.data,s=new Uint8ClampedArray(d);
+  let id=null,d=null,s=null;if(!useGL){id=g.getImageData(0,0,W,H);d=id.data;s=new Uint8ClampedArray(d);}
   const sh=new Float32Array(H),sp=new Float32Array(H),baseSp=S.split*A*W*.007*(anim?.55+hsh(tk,7)*1.1:1);
   const nb=Math.round(46*S.shift*A);
   for(let i=0;i<nb;i++){const k=take(i,1,3);if(!shown(i,1,k))continue;const r=rnd(seed*7+i*131+1+k),y0=r(),hh=r()*r()*.07+.004,dx=(r()-.5)*2*(.015+.11*r())*W*Math.min(1.5,.5+S.shift*A),ex=r()<.4?r()*W*.012:0;
@@ -423,8 +494,9 @@ function glitch(W,H,fr,src){
     for(let y=0;y<H;y++)srcRow[y]=clamp(srcRow[y]+shake+(y&1?fo:0),0,H-1);
     const nbar=P>.5?2:1,bh=.03+.03*P;for(let i=0;i<nbar;i++){const by=.15+hsh(i,52)*.75+(anim?(hsh(tk,54+i)-.5)*.01:0);pauseBars.push([by,bh]);
       const a0=Math.max(0,Math.floor((by-bh/2)*H)),b0=Math.min(H,Math.ceil((by+bh/2)*H));for(let y=a0;y<b0;y++){sh[y]+=(hsh(y,53+tk)-.5)*W*.08*P;lift[y]+=25*P;}}}
-  const sat=1+S.punch*.9,con=1+S.punch*.45;
-  for(let y=0;y<H;y++){const o=sh[y],p=sp[y]+baseSp,row=y*W*4,srow=srcRow[y]*W*4,hr=Math.round(hs[y]),dy=y-fyp,dy2=dy*dy,lv=lift[y];
+  const sat=1+S.punch*.9,con=1+S.punch*.45,smRad=S.tvSmear>0?Math.max(1,Math.round(S.tvSmear*Math.min(1.4,A)*W*.006)):0;
+  if(useGL)GLX.rows(c,g,W,H,{sh,sp,hs,srcRow,lift},{fx:fxp,fy:fyp,R,keep,sat,con,baseSp,rad:smRad,off:Math.round(smRad*.7)});
+  else{for(let y=0;y<H;y++){const o=sh[y],p=sp[y]+baseSp,row=y*W*4,srow=srcRow[y]*W*4,hr=Math.round(hs[y]),dy=y-fyp,dy2=dy*dy,lv=lift[y];
     for(let x=0;x<W;x++){
       let f=1;if(keep&&(o||p)){const dx=x-fxp;f=clamp((Math.sqrt(dx*dx+dy2)/R-.8)/.4,0,1);}
       let xs=x-hr;if(o)xs-=Math.round(o*f);if(xs<0||xs>=W)xs=((xs%W)+W)%W;
@@ -433,12 +505,15 @@ function glitch(W,H,fr,src){
       const lum=.299*r+.587*gg+.114*b,i=row+x*4;
       d[i]=(lum+(r-lum)*sat-128)*con+128+lv;d[i+1]=(lum+(gg-lum)*sat-128)*con+128+lv;d[i+2]=(lum+(b-lum)*sat-128)*con+128+lv;}}
   /* TV: the colors smear sideways and trail to the right, while the light and dark stay sharp, like a worn video tape */
-  if(S.tvSmear>0){const rad=Math.max(1,Math.round(S.tvSmear*Math.min(1.4,A)*W*.006)),off=Math.round(rad*.7),pr=new Float64Array(W+1),pg=new Float64Array(W+1),pb=new Float64Array(W+1);
+  if(smRad){const rad=smRad,off=Math.round(rad*.7),pr=new Float64Array(W+1),pg=new Float64Array(W+1),pb=new Float64Array(W+1);
     for(let y=0;y<H;y++){const row=y*W*4;for(let x=0;x<W;x++){const i=row+x*4;pr[x+1]=pr[x]+d[i];pg[x+1]=pg[x]+d[i+1];pb[x+1]=pb[x]+d[i+2];}
       for(let x=0;x<W;x++){const c0=x-off,lo=c0-rad<0?0:c0-rad>=W?W-1:c0-rad,hi=c0+rad<0?0:c0+rad>=W?W-1:c0+rad,n=hi-lo+1,br=(pr[hi+1]-pr[lo])/n,bg=(pg[hi+1]-pg[lo])/n,bb=(pb[hi+1]-pb[lo])/n;
         const i=row+x*4,f=keep?away(x,y):1;if(!f)continue;const bl=.299*br+.587*bg+.114*bb,L=.299*d[i]+.587*d[i+1]+.114*d[i+2],sat=.85;
         d[i]+=(L+(br-bl)*sat-d[i])*f;d[i+1]+=(L+(bg-bl)*sat-d[i+1])*f;d[i+2]+=(L+(bb-bl)*sat-d[i+2])*f;}}}
-  g.putImageData(id,0,0);
+  g.putImageData(id,0,0);}
+  /* colors of the picture at a spot, for the streaks and the flat blocks: read from the full picture, or from a small copy of it when the chip did the work */
+  let pd=d,cw_=W,ch_=H;if(useGL){const k=Math.min(1,640/Math.max(W,H));cw_=Math.max(1,Math.round(W*k));ch_=Math.max(1,Math.round(H*k));const sc=mkCanvas(cw_,ch_),sq=sc.getContext('2d',{willReadFrequently:true});sq.drawImage(c,0,0,cw_,ch_);pd=sq.getImageData(0,0,cw_,ch_).data;sc.width=sc.height=0;}
+  const PXI=(x,y)=>(clamp(Math.round(y*ch_/H),0,ch_-1)*cw_+clamp(Math.round(x*cw_/W),0,cw_-1))*4;
   /* Screens: a broken digital picture. Square blocks get copied from the wrong place, go flat, drip downward or turn green and pink, like a frozen video call */
   if(S.tvDig>0){const B=Math.max(4,Math.round(Math.min(W,H)/36)),snap=mkCanvas(W,H),cols=Math.ceil(W/B),rows=Math.ceil(H/B),n=Math.round(90*S.tvDig*A);snap.getContext('2d').drawImage(c,0,0);g.imageSmoothingEnabled=false;
     /* whole bands of blocks that slid together, each block a little differently */
@@ -448,7 +523,7 @@ function glitch(W,H,fr,src){
     for(let i=0;i<n;i++){const k=take(i,9,6);if(!shown(i,9,k))continue;const r=rnd(seed*41+i*571+9+k),bx=Math.floor(r()*cols),by=Math.floor(r()*rows),bw=Math.min(cols-bx,1+Math.floor(r()*r()*10))*B,bh=Math.min(rows-by,1+Math.floor(r()*r()*4))*B,x=bx*B,y=by*B,t=r();
       if(keep&&away(x+bw/2,y+bh/2)<.5)continue;
       if(t<.4){const sx=clamp(x+Math.round((r()-.5)*12)*B,0,Math.max(0,W-bw)),sy=clamp(y+Math.round((r()-.5)*6)*B,0,Math.max(0,H-bh));g.drawImage(snap,sx,sy,bw,bh,x,y,bw,bh);}
-      else if(t<.65){for(let yy=y;yy<y+bh;yy+=B)for(let xx=x;xx<x+bw;xx+=B){const j=(Math.min(H-1,yy+(B>>1))*W+Math.min(W-1,xx+(B>>1)))*4;g.fillStyle=`rgb(${d[j]},${d[j+1]},${d[j+2]})`;g.fillRect(xx,yy,B,B);}}
+      else if(t<.65){for(let yy=y;yy<y+bh;yy+=B)for(let xx=x;xx<x+bw;xx+=B){const j=PXI(Math.min(W-1,xx+(B>>1)),Math.min(H-1,yy+(B>>1)));g.fillStyle=`rgb(${pd[j]},${pd[j+1]},${pd[j+2]})`;g.fillRect(xx,yy,B,B);}}
       else if(t<.88){g.drawImage(snap,x,y,bw,1,x,y,bw,Math.min(bh*(2+r()*4),H-y));}
       else{g.save();g.globalCompositeOperation=r()<.5?'multiply':'screen';g.globalAlpha=.7;g.fillStyle=r()<.5?'#20ff60':'#ff40d0';g.fillRect(x,y,bw,bh);g.restore();}}
     g.imageSmoothingEnabled=true;snap.width=snap.height=0;}
@@ -485,7 +560,7 @@ function glitch(W,H,fr,src){
   /* thin streaks that take their color from the photo underneath */
   const nStreak=Math.round(420*S.streaks*A);
   for(let i=0;i<nStreak;i++){const k=take(i,5,5);if(!shown(i,5,k))continue;const r=rnd(seed*23+i*211+5+k),x=r()*W,y=Math.round(r()*H),len=(.02+r()*r()*.3)*W*lenK,th=Math.max(1,Math.round(u*(1+Math.pow(r(),4)*3)*Math.min(1.6,thK))),e=r();let col;
-    if(e<.55){const px=clamp(Math.round(x),0,W-1),py=clamp(y,0,H-1),j=(py*W+px)*4;col=vivid(d[j],d[j+1],d[j+2],.62);}else col=e<.9?pick(r):'#ffffff';
+    if(e<.55){const j=PXI(clamp(Math.round(x),0,W-1),clamp(y,0,H-1));col=vivid(pd[j],pd[j+1],pd[j+2],.62);}else col=e<.9?pick(r):'#ffffff';
     b.globalAlpha=.5+.5*r();const x0=Math.round(x-len*r());
     if(r()<.4){const gr=b.createLinearGradient(x0,0,x0+len,0),dir=r()<.5;gr.addColorStop(dir?0:1,col);gr.addColorStop(dir?1:0,'rgba(0,0,0,0)');b.fillStyle=gr;}else b.fillStyle=col;
     b.fillRect(x0,y,Math.round(len),th);}
@@ -535,16 +610,18 @@ function glitch(W,H,fr,src){
       const m=M*.035,L=M*.08;g.lineWidth=Math.max(1,M*.006);g.beginPath();for(const[cx,cy,dx,dy]of[[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]]){g.moveTo(cx+dx*L,cy);g.lineTo(cx,cy);g.lineTo(cx,cy+dy*L);}g.stroke();}
     g.restore();}
   /* Screens: a one-color monitor, green or amber, with a soft glow */
-  if(S.mono==='green'||S.mono==='amber'){const T=S.mono==='amber'?[255,170,0]:[60,255,110],im=g.getImageData(0,0,W,H),m=im.data;
+  if(S.mono==='green'||S.mono==='amber'){const T=S.mono==='amber'?[255,170,0]:[60,255,110];
+    if(useGL)GLX.mono(c,g,W,H,T.map(v=>v/255));else{const im=g.getImageData(0,0,W,H),m=im.data;
     for(let i=0;i<m.length;i+=4){let L=(.299*m[i]+.587*m[i+1]+.114*m[i+2])/255;L=L*L*(3-2*L)*.94+.03;const hi=L>.75?(L-.75)*2:0;
       m[i]=T[0]*L+(255-T[0])*hi;m[i+1]=T[1]*L+(255-T[1])*hi;m[i+2]=T[2]*L+(255-T[2])*hi;}
-    g.putImageData(im,0,0);
+    g.putImageData(im,0,0);}
     if(HAS_FILTER){const gc=mkCanvas(W,H),q=gc.getContext('2d');q.filter=`blur(${Math.max(1,u*6).toFixed(1)}px)`;q.drawImage(c,0,0);g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.35;g.drawImage(gc,0,0);g.restore();gc.width=gc.height=0;}}
   /* TV: the fine red, green and blue stripes of an old screen */
   if(S.tvMask>0){const p=Math.max(1,Math.round(u*1.3)),m=mkCanvas(p*3,1),q=m.getContext('2d');['#ff7070','#70ff70','#7a7aff'].forEach((col,i)=>{q.fillStyle=col;q.fillRect(i*p,0,p,1);});
     g.save();g.globalCompositeOperation='multiply';g.globalAlpha=S.tvMask*.85;g.fillStyle=g.createPattern(m,'repeat');g.fillRect(0,0,W,H);g.restore();}
   /* TV: bend the picture like the curved glass of an old TV, with dark rounded corners */
-  if(S.tvCurve>0){const k=S.tvCurve*.14,sd=g.getImageData(0,0,W,H).data,out=g.createImageData(W,H),od=out.data,od32=new Uint32Array(od.buffer),edgeK=1/(Math.min(W,H)*.08),dk=.5*S.tvCurve;
+  if(S.tvCurve>0&&useGL)GLX.curve(c,g,W,H,S.tvCurve*.14,1/(Math.min(W,H)*.08),.5*S.tvCurve);
+  else if(S.tvCurve>0){const k=S.tvCurve*.14,sd=g.getImageData(0,0,W,H).data,out=g.createImageData(W,H),od=out.data,od32=new Uint32Array(od.buffer),edgeK=1/(Math.min(W,H)*.08),dk=.5*S.tvCurve;
     od32.fill(0xFF080505);
     for(let y=0;y<H;y++){const cy=(y+.5)/H*2-1,cy2=cy*cy;for(let x=0;x<W;x++){const cx=(x+.5)/W*2-1,s=1-k+k*(cx*cx+cy2),ux=cx*s,uy=cy*s;
       const ex=(1-(ux<0?-ux:ux))*W*.5,ey=(1-(uy<0?-uy:uy))*H*.5,e=ex<ey?ex:ey;if(e<=0)continue;

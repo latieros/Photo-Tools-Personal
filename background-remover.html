@@ -276,6 +276,7 @@ const phoneMQ=matchMedia('(max-width:900px)'),isPhone=()=>phoneMQ.matches;
 const openSecs=new Set();
 /* ================= wide screens: full width, settings on both sides of the picture, sections fold ================= */
 const wideMQ=matchMedia('(min-width:1440px)'),isWide=()=>wideMQ.matches;
+/* pt-wide:start. Shared: wide screens: settings on both sides of the picture. Edit dev/shared/pt-wide.js, then run `python3 dev/build.py stamp`. */
 const ptMoves=[];
 function ptMove(el,parent,before){if(!el||!parent)return;ptMoves.push({el,p:el.parentNode,n:el.nextSibling});parent.insertBefore(el,before||null);}
 function ptUnmove(){while(ptMoves.length){const m=ptMoves.pop();m.p.insertBefore(m.el,m.n);}}
@@ -291,6 +292,7 @@ function ptWide(o){globalThis.ptKey=o.key||'';const p=o.panel;const apply=()=>{
   ptUnmove();if(o.firstRight)ptSplit(p,o.firstRight);if(isWide()&&o.wide)o.wide();if(!isWide()&&o.narrow)o.narrow();};
   apply();wideMQ.addEventListener('change',apply);return apply;}
 function keepOpen(){if(isWide()&&globalThis.ptKey)try{localStorage.setItem(globalThis.ptKey,JSON.stringify([...openSecs]));}catch(e){}}
+/* pt-wide:end */
 function foldSections(p,sel){let body=null;
   for(const el of[...p.children]){
     if(el.matches(sel)){const name=el.textContent.trim(),open=openSecs.has(name);
@@ -894,6 +896,15 @@ async function renderVideo(item,onProg,say){
 
 /* video files: blank the names and dates the browser writes in */
 const ebmlLen=b=>{let l=1,m=0x80;while(l<=8&&!(b&m)){m>>=1;l++;}return l;};
+/* pt-videofix:start. Shared: cleaning recorded videos: the length WebM leaves out, and the names and dates browsers write in. Edit dev/shared/pt-videofix.js, then run `python3 dev/build.py stamp`. */
+async function fixWebmDuration(blob,ms){
+  try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
+    for(let i=0;i<Math.min(buf.length-4,16384);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
+    if(p<0)return blob;const b0=buf[p+4];let len=1,mask=0x80;while(len<=8&&!(b0&mask)){mask>>=1;len++;}let size=b0&(mask-1);for(let i=1;i<len;i++)size=size*256+buf[p+4+i];
+    const cs=p+4+len,ce=cs+size,content=buf.subarray(cs,ce);for(let i=0;i<content.length-2;i++)if(content[i]===0x44&&content[i+1]===0x89&&(content[i+2]===0x88||content[i+2]===0x84))return blob;
+    const dur=new Uint8Array(11);dur[0]=0x44;dur[1]=0x89;dur[2]=0x88;new DataView(dur.buffer).setFloat64(3,ms);const sv=new Uint8Array(8);sv[0]=0x01;let v=content.length+11;for(let i=7;i>=1;i--){sv[i]=v&255;v=Math.floor(v/256);}
+    return new Blob([buf.subarray(0,p+4),sv,content,dur,buf.subarray(ce)],{type:blob.type});}catch(e){return blob;}
+}
 async function cleanWebm(blob){try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
   for(let i=0;i<Math.min(buf.length-4,65536);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
   if(p<0)return blob;const sl=ebmlLen(buf[p+4]);let size=buf[p+4]&(0xFF>>sl);for(let i=1;i<sl;i++)size=size*256+buf[p+4+i];
@@ -914,14 +925,7 @@ async function cleanMp4(blob){try{const buf=new Uint8Array(await blob.arrayBuffe
     else if(['moov','trak','mdia','minf','stbl'].includes(t))walk(p+h,p+n);
     p+=n;}};
   walk(0,buf.length);return changed?new Blob([buf],{type:blob.type}):blob;}catch(e){return blob;}}
-async function fixWebmDuration(blob,ms){
-  try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
-    for(let i=0;i<Math.min(buf.length-4,16384);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
-    if(p<0)return blob;const b0=buf[p+4];let len=1,mask=0x80;while(len<=8&&!(b0&mask)){mask>>=1;len++;}let size=b0&(mask-1);for(let i=1;i<len;i++)size=size*256+buf[p+4+i];
-    const cs=p+4+len,ce=cs+size,content=buf.subarray(cs,ce);for(let i=0;i<content.length-2;i++)if(content[i]===0x44&&content[i+1]===0x89&&(content[i+2]===0x88||content[i+2]===0x84))return blob;
-    const dur=new Uint8Array(11);dur[0]=0x44;dur[1]=0x89;dur[2]=0x88;new DataView(dur.buffer).setFloat64(3,ms);const sv=new Uint8Array(8);sv[0]=0x01;let v=content.length+11;for(let i=7;i>=1;i--){sv[i]=v&255;v=Math.floor(v/256);}
-    return new Blob([buf.subarray(0,p+4),sv,content,dur,buf.subarray(ce)],{type:blob.type});}catch(e){return blob;}
-}
+/* pt-videofix:end */
 
 /* ================= preview ================= */
 const curPhoto=()=>SEL>=0?PHOTOS[SEL]:null;
@@ -1118,12 +1122,14 @@ for(const el of[dropEl,document.querySelector('.photos')]){
   el.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files);});}
 document.addEventListener('paste',e=>{const fs=[...(e.clipboardData&&e.clipboardData.files)||[]].filter(isMedia);if(fs.length)addFiles(fs);});
 
+/* pt-clean:start. Shared: random file names and cleaned-up JPGs, so saved files carry nothing from the original. Edit dev/shared/pt-clean.js, then run `python3 dev/build.py stamp`. */
 /* ================= leaving nothing behind in what you save ================= */
 const rndCode=(n=6)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',u=new Uint8Array(n);crypto.getRandomValues(u);return[...u].map(x=>a[x%a.length]).join('');};
 async function cleanJpeg(blob){try{const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return blob;const parts=[b.subarray(0,2)];let p=2;
   while(p+4<=b.length&&b[p]===0xFF){const m=b[p+1];if(m===0xDA){parts.push(b.subarray(p));return new Blob(parts,{type:'image/jpeg'});}
     const n=(b[p+2]<<8)|b[p+3];if(!((m>=0xE1&&m<=0xEF)||m===0xFE))parts.push(b.subarray(p,p+2+n));p+=2+n;}
   return blob;}catch(e){return blob;}}
+/* pt-clean:end */
 const TYPES={jpg:['image/jpeg','jpg'],png:['image/png','png'],webp:['image/webp','webp']};
 const toBlob=(c,type,q)=>new Promise(r=>{try{c.toBlob(r,type,q);}catch(e){r(null);}});
 async function renderPhoto(p){

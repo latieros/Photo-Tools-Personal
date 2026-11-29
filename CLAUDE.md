@@ -17,6 +17,10 @@ https://latieros.github.io/Photo-Tools-Personal/ (the GitHub owner name is `lati
 - `vendor/mediapipe/` is the background remover used by Video Layers (see its README). `.tflite` models can't be served
   inside Claude artifacts, so `video-layers.html` falls back to `<model>.tflite.txt` (base64) when the `.tflite` is missing.
 - `dev/` holds helpers only (not part of the site). `dist/` is scratch output and is git-ignored.
+- Code shared by several pages lives once in `dev/shared/` (faster video saving, the offline/update note, file cleaning, the GIF maker,
+  wide-screen layout, passing files between tools, saving, the settings-panel helpers). Edit it there, never in a page: `build.py stamp`
+  copies each block into every page that has its `/* NAME:start */ /* NAME:end */` markers (or `<script id="NAME">` element), and
+  `build.py check` fails if a copy drifts. A page with its own different version of a helper simply has no markers for it.
 - Every tool has three layouts: phone (`max-width:900px`), a plain desktop, and a wide screen (`min-width:1440px`, the
   `/* wide screens */` block at the end of each page's CSS). On wide screens the page uses the whole width, the settings sit on
   both sides of the picture (the shared `ptWide`/`ptSplit`/`ptMove` helpers move the existing sections into a `.pt-left`

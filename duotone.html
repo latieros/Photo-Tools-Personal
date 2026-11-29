@@ -272,6 +272,7 @@ const phoneMQ=matchMedia('(max-width:900px)'),isPhone=()=>phoneMQ.matches;
 const openSecs=new Set();
 /* ================= wide screens: full width, settings on both sides of the picture, sections fold ================= */
 const wideMQ=matchMedia('(min-width:1440px)'),isWide=()=>wideMQ.matches;
+/* pt-wide:start. Shared: wide screens: settings on both sides of the picture. Edit dev/shared/pt-wide.js, then run `python3 dev/build.py stamp`. */
 const ptMoves=[];
 function ptMove(el,parent,before){if(!el||!parent)return;ptMoves.push({el,p:el.parentNode,n:el.nextSibling});parent.insertBefore(el,before||null);}
 function ptUnmove(){while(ptMoves.length){const m=ptMoves.pop();m.p.insertBefore(m.el,m.n);}}
@@ -287,6 +288,7 @@ function ptWide(o){globalThis.ptKey=o.key||'';const p=o.panel;const apply=()=>{
   ptUnmove();if(o.firstRight)ptSplit(p,o.firstRight);if(isWide()&&o.wide)o.wide();if(!isWide()&&o.narrow)o.narrow();};
   apply();wideMQ.addEventListener('change',apply);return apply;}
 function keepOpen(){if(isWide()&&globalThis.ptKey)try{localStorage.setItem(globalThis.ptKey,JSON.stringify([...openSecs]));}catch(e){}}
+/* pt-wide:end */
 /* section headings (sel) fold their section away on a phone; tap one to open it */
 function foldSections(p,sel,stop){let body=null;
   for(const el of[...p.children]){
@@ -305,11 +307,13 @@ ptWide({panel:document.querySelector('.opts'),key:'du-open',open:['Your own colo
 /* ================= basics ================= */
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* pt-ui:start. Shared: building the settings panels: elements, messages, sliders and button rows. Edit dev/shared/pt-ui.js, then run `python3 dev/build.py stamp`. */
 function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e[k]=v;else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v);}
   kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));});return e;}
 function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true;},4500);}
-function segF(id,label,opts,val,on){const g=h('div',{class:'seg',role:'group','aria-labelledby':id+'-l'});opts.forEach(([v,l])=>g.append(h('button',{type:'button','aria-pressed':String(v===val),onclick:()=>on(v)},l)));return h('div',{class:'field'},h('span',{class:'flabel',id:id+'-l'},label),g);}
 function rangeF(id,label,min,max,step,val,fmt,on){const out=h('output',{class:'rv',for:id},fmt(val)),inp=h('input',{type:'range',id,min,max,step,value:val});inp.oninput=()=>{out.textContent=fmt(+inp.value);on(+inp.value);};return h('div',{class:'field'},h('label',{for:id},label,out),inp);}
+function segF(id,label,opts,val,on){const g=h('div',{class:'seg',role:'group','aria-labelledby':id+'-l'});opts.forEach(([v,l])=>g.append(h('button',{type:'button','aria-pressed':String(v===val),onclick:()=>on(v)},l)));return h('div',{class:'field'},h('span',{class:'flabel',id:id+'-l'},label),g);}
+/* pt-ui:end */
 const HAS_FILTER=(()=>{try{const g=document.createElement('canvas').getContext('2d');g.filter='blur(2px)';return g.filter==='blur(2px)';}catch(e){return false;}})();
 const cv=$('cv'),ctx=cv.getContext('2d');
 const mkCanvas=(w,hh)=>{const c=document.createElement('canvas');c.width=w;c.height=hh;return c;};
@@ -447,13 +451,14 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 cv.addEventListener('wheel',e=>{if(!canDrag())return;e.preventDefault();DRAGGER.setZoom(DRAGGER.zoom()*Math.exp(-e.deltaY*.0015));showRing();changed();clearTimeout(cv.wt);cv.wt=setTimeout(renderOpts,250);},{passive:false});
 
 /* ================= leaving nothing behind in what you save ================= */
-/* random short codes for file names, so names don't carry your original file name or the time */
+/* pt-clean:start. Shared: random file names and cleaned-up JPGs, so saved files carry nothing from the original. Edit dev/shared/pt-clean.js, then run `python3 dev/build.py stamp`. */
+/* ================= leaving nothing behind in what you save ================= */
 const rndCode=(n=6)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',u=new Uint8Array(n);crypto.getRandomValues(u);return[...u].map(x=>a[x%a.length]).join('');};
-/* JPG: keep the picture, drop everything else the browser adds (its color profile, notes) */
 async function cleanJpeg(blob){try{const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return blob;const parts=[b.subarray(0,2)];let p=2;
   while(p+4<=b.length&&b[p]===0xFF){const m=b[p+1];if(m===0xDA){parts.push(b.subarray(p));return new Blob(parts,{type:'image/jpeg'});}
     const n=(b[p+2]<<8)|b[p+3];if(!((m>=0xE1&&m<=0xEF)||m===0xFE))parts.push(b.subarray(p,p+2+n));p+=2+n;}
   return blob;}catch(e){return blob;}}
+/* pt-clean:end */
 
 /* ================= saving ================= */
 let NAMECODE=rndCode(),outCache=null;
@@ -468,10 +473,12 @@ async function makeFile(){const s=sig();if(outCache&&outCache.sig===s)return out
 let topLevel=false;try{topLevel=window.top===window.self;}catch(e){}
 let DL=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d||null;syncSave();}).catch(()=>{});}catch(e){}
 const canSave=()=>!!DL||topLevel;
+/* pt-save:start. Shared: saving a file: through Claude when the page runs inside it, otherwise as a download. Edit dev/shared/pt-save.js, then run `python3 dev/build.py stamp`. */
 async function saveFile(blob,filename){
   if(DL){try{await DL.save({filename,data:blob});return'Saved.';}catch(err){const c=err&&err.code;if(c==='declined')return'Not saved.';if(c==='rate_limited')return'A save prompt is already open.';if(c==='too_large')return'That file is too big to save here. Try JPG.';
     if(!topLevel)return'Saving isn’t available here.';}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();return'Saved to your downloads.';}
+/* pt-save:end */
 const say=m=>{$('status').textContent=m;};
 let busy=false;
 async function withFile(fn){if(busy)return;busy=true;say('Making the full-size photo…');await new Promise(r=>setTimeout(r,30));try{await fn(await makeFile());}catch(err){say('That didn’t work: '+(err&&err.message||err)+'.');}finally{busy=false;}}
@@ -519,6 +526,7 @@ async function restore(){try{const st=await DB.tx('readonly',s=>s.get('current')
   if(st&&st.S){S={...DEF(),...st.S};if(st.extra&&typeof extraRestore==='function')await extraRestore(st.extra);if(st.blob)await loadBlob(st.blob,st.name,true);}}catch(e){}
   restored=true;renderOpts();render();}
 
+/* pt-handoff:start. Shared: passing files between tools, and from the Share menu. Edit dev/shared/pt-handoff.js, then run `python3 dev/build.py stamp`. */
 /* ================= passing files between tools, and from your gallery's Share menu (installed app only) ================= */
 const HANDOFF={name:'pt-handoff',
   ok(){try{return window.top===window.self&&'caches' in window;}catch(e){return false;}},
@@ -529,6 +537,7 @@ const HANDOFF={name:'pt-handoff',
     try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}return out;},
   async send(files,page){try{await this.put(files);}catch(e){toast('Couldn’t pass it along. Save it and add it there instead.');return;}
     try{await Promise.race([flushAutosave(),new Promise(r=>setTimeout(r,1500))]);}catch(e){}location.href=page+'?handoff=1';}};
+/* pt-handoff:end */
 async function handoffIn(){const fs=(await HANDOFF.take()).filter(f=>/^image\//.test(f.type));if(!fs.length)return;await loadBlob(fs[0],fs[0].name);
   toast(fs.length>1?'Opened the first photo. This works on one photo at a time.':'Your photo is in. Pick a look, then save it.');}
 document.querySelectorAll('#sendRow button').forEach(b=>b.onclick=()=>withFile(async f=>{say('');await HANDOFF.send([f],b.dataset.to);}));

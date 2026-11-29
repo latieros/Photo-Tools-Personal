@@ -652,6 +652,7 @@ let P=freshP(),sel=null,tab='layer';
 const phoneMQ=matchMedia('(max-width:900px)'),isPhone=()=>phoneMQ.matches;let dock='layers',HOLD=null,holdJust=0,cvEdit=false,cvd=null;const openSecs=new Set(['Video size']);
 /* ================= wide screens: full width, settings on both sides of the picture, sections fold ================= */
 const wideMQ=matchMedia('(min-width:1440px)'),isWide=()=>wideMQ.matches;
+/* pt-wide:start. Shared: wide screens: settings on both sides of the picture. Edit dev/shared/pt-wide.js, then run `python3 dev/build.py stamp`. */
 const ptMoves=[];
 function ptMove(el,parent,before){if(!el||!parent)return;ptMoves.push({el,p:el.parentNode,n:el.nextSibling});parent.insertBefore(el,before||null);}
 function ptUnmove(){while(ptMoves.length){const m=ptMoves.pop();m.p.insertBefore(m.el,m.n);}}
@@ -667,6 +668,7 @@ function ptWide(o){globalThis.ptKey=o.key||'';const p=o.panel;const apply=()=>{
   ptUnmove();if(o.firstRight)ptSplit(p,o.firstRight);if(isWide()&&o.wide)o.wide();if(!isWide()&&o.narrow)o.narrow();};
   apply();wideMQ.addEventListener('change',apply);return apply;}
 function keepOpen(){if(isWide()&&globalThis.ptKey)try{localStorage.setItem(globalThis.ptKey,JSON.stringify([...openSecs]));}catch(e){}}
+/* pt-wide:end */
 
 const M={};          /* per layer: element, object URL, natural size, duration */
 const BLOBS={};      /* media files by key */
@@ -2383,15 +2385,25 @@ async function videoFit(mime,limit,qual,say,onProg,dur,audioBps,extra){
   out.over=true;return out;
 }
 /* ================= leaving nothing behind in what you save ================= */
-/* random short codes for file names, so names don't carry your original file name or the time */
+/* pt-clean:start. Shared: random file names and cleaned-up JPGs, so saved files carry nothing from the original. Edit dev/shared/pt-clean.js, then run `python3 dev/build.py stamp`. */
+/* ================= leaving nothing behind in what you save ================= */
 const rndCode=(n=6)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',u=new Uint8Array(n);crypto.getRandomValues(u);return[...u].map(x=>a[x%a.length]).join('');};
-/* JPG: keep the picture, drop everything else the browser adds (its color profile, notes) */
 async function cleanJpeg(blob){try{const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return blob;const parts=[b.subarray(0,2)];let p=2;
   while(p+4<=b.length&&b[p]===0xFF){const m=b[p+1];if(m===0xDA){parts.push(b.subarray(p));return new Blob(parts,{type:'image/jpeg'});}
     const n=(b[p+2]<<8)|b[p+3];if(!((m>=0xE1&&m<=0xEF)||m===0xFE))parts.push(b.subarray(p,p+2+n));p+=2+n;}
   return blob;}catch(e){return blob;}}
+/* pt-clean:end */
 /* WebM: the browser writes its own name into the file; turn those two entries into blank padding of the same size */
 const ebmlLen=b=>{let l=1,m=0x80;while(l<=8&&!(b&m)){m>>=1;l++;}return l;};
+/* pt-videofix:start. Shared: cleaning recorded videos: the length WebM leaves out, and the names and dates browsers write in. Edit dev/shared/pt-videofix.js, then run `python3 dev/build.py stamp`. */
+async function fixWebmDuration(blob,ms){
+  try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
+    for(let i=0;i<Math.min(buf.length-4,16384);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
+    if(p<0)return blob;const b0=buf[p+4];let len=1,mask=0x80;while(len<=8&&!(b0&mask)){mask>>=1;len++;}let size=b0&(mask-1);for(let i=1;i<len;i++)size=size*256+buf[p+4+i];
+    const cs=p+4+len,ce=cs+size,content=buf.subarray(cs,ce);for(let i=0;i<content.length-2;i++)if(content[i]===0x44&&content[i+1]===0x89&&(content[i+2]===0x88||content[i+2]===0x84))return blob;
+    const dur=new Uint8Array(11);dur[0]=0x44;dur[1]=0x89;dur[2]=0x88;new DataView(dur.buffer).setFloat64(3,ms);const sv=new Uint8Array(8);sv[0]=0x01;let v=content.length+11;for(let i=7;i>=1;i--){sv[i]=v&255;v=Math.floor(v/256);}
+    return new Blob([buf.subarray(0,p+4),sv,content,dur,buf.subarray(ce)],{type:blob.type});}catch(e){return blob;}
+}
 async function cleanWebm(blob){try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
   for(let i=0;i<Math.min(buf.length-4,65536);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
   if(p<0)return blob;const sl=ebmlLen(buf[p+4]);let size=buf[p+4]&(0xFF>>sl);for(let i=1;i<sl;i++)size=size*256+buf[p+4+i];
@@ -2401,7 +2413,6 @@ async function cleanWebm(blob){try{const buf=new Uint8Array(await blob.arrayBuff
     if((id===0x4D80||id===0x5741)&&il===2&&n+1<Math.pow(2,7*zl)-1){buf[q]=0xEC;let v=n+1;for(let i=zl-1;i>=0;i--){buf[q+1+i]=v&255;v=Math.floor(v/256);}buf[q+1]|=(0x80>>(zl-1));buf.fill(0,q+1+zl,q+tot);changed=true;}
     q+=tot;}
   return changed?new Blob([buf],{type:blob.type}):blob;}catch(e){return blob;}}
-/* MP4: blank any notes and names, and zero the creation dates */
 async function cleanMp4(blob){try{const buf=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(buf.buffer);let changed=false;
   const T=i=>String.fromCharCode(buf[i],buf[i+1],buf[i+2],buf[i+3]);
   const walk=(s,e)=>{let p=s;while(p+8<=e){let n=dv.getUint32(p),h=8;const t=T(p+4);if(n===1){n=Number(dv.getBigUint64(p+8));h=16;}else if(n===0)n=e-p;if(n<h||p+n>e)break;
@@ -2413,6 +2424,7 @@ async function cleanMp4(blob){try{const buf=new Uint8Array(await blob.arrayBuffe
     else if(['moov','trak','mdia','minf','stbl'].includes(t))walk(p+h,p+n);
     p+=n;}};
   walk(0,buf.length);return changed?new Blob([buf],{type:blob.type}):blob;}catch(e){return blob;}}
+/* pt-videofix:end */
 async function cleanOut(blob){if(!blob)return blob;const t=blob.type||'';const out=t.includes('jpeg')?await cleanJpeg(blob):t.includes('webm')?await cleanWebm(blob):t.includes('mp4')?await cleanMp4(blob):blob;if(blob.over)out.over=blob.over;return out;}
 
 /* pt-fast:start. Faster video saving, shared by every tool that saves videos. Edit dev/pt-fast.js, then run `python3 dev/build.py stamp`. */
@@ -2560,14 +2572,6 @@ async function recordVideo(mime,onProg,o){
     $('clock').textContent=`${(state.t-A).toFixed(1)}s / ${d.toFixed(1)}s`;if(t>=d+.25)return res();requestAnimationFrame(step);};requestAnimationFrame(step);});
   state.playing=false;syncMedia(B,false);const ms=performance.now()-t0;rec.stop();await stopped;if(dest){try{master.disconnect(dest);}catch(e){}}tracks.forEach(t=>t.stop());
   const blob=new Blob(chunks,{type:mime.split(';')[0]});return cleanOut(mime.includes('webm')?await fixWebmDuration(blob,ms):blob);
-}
-async function fixWebmDuration(blob,ms){
-  try{const buf=new Uint8Array(await blob.arrayBuffer());let p=-1;
-    for(let i=0;i<Math.min(buf.length-4,16384);i++)if(buf[i]===0x15&&buf[i+1]===0x49&&buf[i+2]===0xA9&&buf[i+3]===0x66){p=i;break;}
-    if(p<0)return blob;const b0=buf[p+4];let len=1,mask=0x80;while(len<=8&&!(b0&mask)){mask>>=1;len++;}let size=b0&(mask-1);for(let i=1;i<len;i++)size=size*256+buf[p+4+i];
-    const cs=p+4+len,ce=cs+size,content=buf.subarray(cs,ce);for(let i=0;i<content.length-2;i++)if(content[i]===0x44&&content[i+1]===0x89&&(content[i+2]===0x88||content[i+2]===0x84))return blob;
-    const dur=new Uint8Array(11);dur[0]=0x44;dur[1]=0x89;dur[2]=0x88;new DataView(dur.buffer).setFloat64(3,ms);const sv=new Uint8Array(8);sv[0]=0x01;let v=content.length+11;for(let i=7;i>=1;i--){sv[i]=v&255;v=Math.floor(v/256);}
-    return new Blob([buf.subarray(0,p+4),sv,content,dur,buf.subarray(ce)],{type:blob.type});}catch(e){return blob;}
 }
 
 /* ================= remove the background: an AI model finds the people (or animals) and hides the rest ================= */
@@ -2983,7 +2987,8 @@ $('fClose').onclick=()=>{$('fmodal').hidden=true;};
 $('fDl').onclick=async()=>{if(!fBlob)return;$('fStatus').textContent=await saveFile(fBlob,`frame-${state.t.toFixed(1).replace('.','-')}s.${fFmt}`);};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fmodal').hidden)$('fmodal').hidden=true;});
 
-/* ================= GIF ================= */
+/* pt-gif:start. Shared: the GIF maker. Edit dev/shared/pt-gif.js, then run `python3 dev/build.py stamp`. */
+/* GIF encoder: shared palette from sample frames, unchanged pixels transparent, LZW in a worker */
 function ByteOut(){let buf=new Uint8Array(1<<16),len=0;const grow=()=>{const nb=new Uint8Array(buf.length*2);nb.set(buf);buf=nb;};
   return{byte(b){if(len>=buf.length)grow();buf[len++]=b;},bytes(a){for(let i=0;i<a.length;i++){if(len>=buf.length)grow();buf[len++]=a[i];}},u16(v){this.byte(v&255);this.byte((v>>8)&255);},str(t){for(let i=0;i<t.length;i++)this.byte(t.charCodeAt(i));},data(){return buf.slice(0,len);}};}
 function gifLZW(pixels,out){
@@ -3030,6 +3035,7 @@ function gifEncoder(w,h,pal,loop,nc){
     return{async add(data,delay){sent++;worker.postMessage({cmd:'frame',data:data.buffer,delay},[data.buffer]);while(sent-done>4)await new Promise(r=>waiters.push(r));},finish(){worker.postMessage({cmd:'finish'});return fin;}};}
   const st=gifBegin(w,h,pal,loop,nc);return{async add(data,delay){gifFrame(st,data,delay);await new Promise(r=>setTimeout(r,0));},finish(){return Promise.resolve(gifEnd(st));}};
 }
+/* pt-gif:end */
 const GIF_STEPS=[{px:540,fps:12,c:255},{px:480,fps:10,c:160},{px:420,fps:10,c:128},{px:360,fps:8,c:96},{px:320,fps:8,c:64},{px:270,fps:6,c:48},{px:216,fps:5,c:32}];
 async function makeGif(onProg,o){
   const[W,H]=canvasSize(),[A,B]=xRange(),d=B-A,k=Math.min(1,o.px/Math.max(W,H)),gw=Math.max(2,Math.round(W*k/2)*2),gh=Math.max(2,Math.round(H*k/2)*2);
@@ -3093,6 +3099,7 @@ $('recStop').onclick=()=>stopVoice(false);
 $('recCancel').onclick=()=>{if(REC)stopVoice(true);else recUI('off');};
 $('openLayouts').onclick=()=>{tab='canvas';openSecs.add('Video size');toPanel('size');renderSide();if(innerWidth<1100)$('panel').scrollIntoView({block:'start',behavior:'smooth'});};
 
+/* pt-handoff:start. Shared: passing files between tools, and from the Share menu. Edit dev/shared/pt-handoff.js, then run `python3 dev/build.py stamp`. */
 /* ================= passing files between tools, and from your gallery's Share menu (installed app only) ================= */
 const HANDOFF={name:'pt-handoff',
   ok(){try{return window.top===window.self&&'caches' in window;}catch(e){return false;}},
@@ -3103,6 +3110,7 @@ const HANDOFF={name:'pt-handoff',
     try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}return out;},
   async send(files,page){try{await this.put(files);}catch(e){toast('Couldn’t pass it along. Save it and add it there instead.');return;}
     try{await Promise.race([flushAutosave(),new Promise(r=>setTimeout(r,1500))]);}catch(e){}location.href=page+'?handoff=1';}};
+/* pt-handoff:end */
 async function handoffIn(){const fs=await HANDOFF.take();if(!fs.length)return;await addFiles(fs);toast(fs.length>1?`Added ${fs.length} files as new layers.`:'Added it as a new layer.');}
 
 /* ================= switching tools ================= */

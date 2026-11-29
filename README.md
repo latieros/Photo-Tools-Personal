@@ -41,6 +41,7 @@ A small set of personal browser tools for dressing up photos, making short video
 | [Visual Novel](#visual-novel) | Scenes with characters, expressions and choices that branch. Play it in the page, export a video of a path, or save a playable file anyone can open. |
 | [Motion Comic](#motion-comic) | Panels pop in, then their bubbles, with sound words, speed lines, cut-ins and page turns. Scrolls like a webtoon or turns pages like a book. |
 | [Outfit Tags](#outfit-tags) | Reads the outfit in a photo or a piece of anime art and turns it into Danbooru tags or prompts for AI image generators, with characters, series and named outfits. Sends the photo to an AI model to read it. |
+| [Workout Card](#workout-card) | A running-app style card on your photo: distance, pace, time, speed, elevation, heart rate, calories, cadence and steps, a made-up or hand-drawn route, and heart rate, elevation and splits graphs. Save the photo, or the card alone to put on a video. |
 
 Every tool has an **All tools** menu next to its name, with the tools grouped as Photos, Photo effects, Words and comics, and Video. Your work is saved before it switches.
 
@@ -1041,6 +1042,19 @@ With the extension installed, this page and the extension share one catalog (and
 
 ---
 
+## Workout Card
+
+Puts a card like the ones running and cycling apps share on your photo. Everything on it is typed or made up by you; nothing is read from an app or a watch.
+
+- **Activity:** run, trail run, walk, hike or ride, with an optional title, date, and your name or club along the bottom (leave it empty for none).
+- **Numbers:** distance, time, pace, speed, elevation gain, average and max heart rate, calories, cadence and steps. Tick the ones to show. Pace and speed are worked out from the distance and time unless you switch that off and type your own. Kilometers or miles, and time as 53m 08s or 53:08. **Make up believable numbers** fills them in for the chosen activity.
+- **Route:** a made-up loop, out and back, or point to point that follows streets or wanders like a trail, with **New route** for another and a slider for how twisty it is; or draw your own with your finger. Start and finish dots and faint streets behind it are optional.
+- **Graphs:** heart rate, elevation and splits, made up to match your numbers.
+- **Card:** dark, light, frosted glass or no background; one column, two columns or a wide strip; square or rounded corners; how solid it is; the color of the route and graphs; and plain, clean or wide lettering. Drag it on the photo, scroll or pinch to size it, or snap it to a corner.
+- **Saving:** the photo at full size as JPG or PNG, or **Save the card alone** as a see-through PNG to put on a video or another picture. **Frame it**, **Add words** and **Put the card on a video** pass it to Photo Frame Studio, Caption Maker or Video Layers.
+
+---
+
 ## What's in the files you save
 
 Nothing that points back to you or your originals:
@@ -1125,6 +1139,7 @@ Open each tool once while you're online so everything, fonts included, is saved 
 | `delivery-reel.html` | Delivery Reel |
 | `live-stream.html` | Live Stream |
 | `outfit-tags.html` | Outfit Tags (built from the Outfit-Idenitfy repository) |
+| `workout-card.html` | Workout Card |
 | `manifest.webmanifest` | App name, icons, shortcuts and the Share menu entry for installing |
 | `sw.js` | Offline support: keeps the tools and fonts on your device, and receives files shared from other apps |
 | `icons/` | App icons |

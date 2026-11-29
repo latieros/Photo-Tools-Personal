@@ -1960,9 +1960,18 @@ function frost(r,rad,tint,bg){ctx.save();rr(r.x,r.y,r.w,r.h,rad);ctx.clip();draw
 const AVG=new WeakMap();
 function avgColor(src){src=src||S.src;if(AVG.has(src))return AVG.get(src);let c=[60,60,80];try{const k=document.createElement('canvas');k.width=k.height=16;const g=k.getContext('2d');g.drawImage(src,0,0,16,16);const d=g.getImageData(0,0,16,16).data;let r=0,gg=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2];}const n=d.length/4;c=[r/n,gg/n,b/n];}catch(e){}AVG.set(src,c);return c;}
 const rgbc=(c,k)=>`rgb(${Math.round(c[0]*k)},${Math.round(c[1]*k)},${Math.round(c[2]*k)})`;
-/* VHS color bleed: red slides one way, blue the other */
-function chromaShift(k){const W=cv.width,H=cv.height;let id;try{id=ctx.getImageData(0,0,W,H);}catch(e){return;}const d=id.data,src=new Uint8ClampedArray(d);
-  for(let y=0;y<H;y++){const row=y*W*4;for(let x=0;x<W;x++){const i=row+x*4;d[i]=src[row+Math.min(W-1,x+k)*4];d[i+2]=src[row+Math.max(0,x-k)*4+2];}}ctx.putImageData(id,0,0);}
+/* VHS color bleed: red slides one way, blue the other. Done with canvas blending on the graphics chip: the picture is drawn three times,
+   shifted for red, still for green and shifted the other way for blue, each kept to its own color and added together */
+let CSA=null,CSB=null;
+function chromaShift(k){const W=cv.width,H=cv.height;if(!CSA){CSA=document.createElement('canvas');CSB=document.createElement('canvas');}
+  for(const c of[CSA,CSB])if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+  const a=CSA.getContext('2d'),b=CSB.getContext('2d');b.imageSmoothingEnabled=false;a.globalCompositeOperation='copy';a.drawImage(cv,0,0);
+  ctx.save();ctx.globalCompositeOperation='copy';ctx.globalAlpha=1;ctx.filter='none';ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.globalCompositeOperation='lighter';
+  for(const[dx,col]of[[-k,'#FF0000'],[0,'#00FF00'],[k,'#0000FF']]){b.globalCompositeOperation='copy';b.drawImage(CSA,dx,0);b.globalCompositeOperation='source-over';
+    if(dx<0)b.drawImage(CSA,W-1,0,1,H,W+dx,0,-dx,H);else if(dx>0)b.drawImage(CSA,0,0,1,H,0,0,dx,H);
+    b.globalCompositeOperation='multiply';b.fillStyle=col;b.fillRect(0,0,W,H);ctx.drawImage(CSB,0,0);}
+  /* see-through parts stay see-through */
+  ctx.globalCompositeOperation='destination-in';ctx.drawImage(CSA,0,0);ctx.restore();}
 const APPC={messages:'#34C759',imessage:'#34C759',phone:'#34C759',whatsapp:'#25D366',instagram:'#E1306C',calendar:'#FF3B30',mail:'#1E88E5',gmail:'#EA4335',snapchat:'#FFFC00',tiktok:'#111111',x:'#111111',twitter:'#1D9BF0',facebook:'#1877F2',discord:'#5865F2',youtube:'#FF0000',spotify:'#1DB954',reddit:'#FF4500',maps:'#34A853',photos:'#F4B400',reminders:'#FF9500',slack:'#4A154B',telegram:'#2AABEE',venmo:'#008CFF',uber:'#111111'};
 function appColor(n){const k=String(n||'').toLowerCase().replace(/[^a-z]/g,'');if(APPC[k])return APPC[k];const pal=['#5B3DF5','#FF6B35','#0EA5E9','#10B981','#F43F5E','#8B5CF6','#F59E0B'];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))>>>0;return pal[h%pal.length];}
 function voteArrow(cx,cy,s,up,filled,col){const k=up?1:-1,pts=[[0,-.5],[.5,0],[.2,0],[.2,.48],[-.2,.48],[-.2,0],[-.5,0]];ctx.beginPath();pts.forEach(([x,y],i)=>{const px=cx+x*s,py=cy+y*s*k;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.closePath();

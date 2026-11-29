@@ -890,6 +890,7 @@ On a plain wall or studio paper, the AI choices also check the background's colo
 
 The AI is the same on-device background remover Video Layers uses (Google's MediaPipe, in `vendor/mediapipe/`). It downloads about 14 MB the first time and is kept for next time, including offline. Video Layers keeps its own **Remove background** and **Green screen** for layers inside a bigger edit.
 
+- **Speed:** keying out a green or blue screen runs on your graphics chip when the browser supports WebGL2, so videos preview and save faster. Older browsers do the same on the processor.
 ---
 
 ## Video Layers

@@ -609,13 +609,45 @@ function guessKey(c){const N=64,t=document.createElement('canvas');t.width=t.hei
     const f=gg>r+25&&gg>bb+15?fam.g:bb>r+25&&bb>gg+10?fam.b:fam.o;f[0]+=r;f[1]+=gg;f[2]+=bb;f[3]++;}
   const best=fam.g[3]>=fam.b[3]?fam.g:fam.b;if(best[3]>=n*.12)return toHex([best[0]/best[3],best[1]/best[3],best[2]/best[3]]);
   const o=fam.o;return o[3]?toHex([o[0]/o[3],o[1]/o[3],o[2]/o[3]]):'#00B140';}
+/* ---- the graphics chip ---- */
+/* Keying out a color screen runs on the graphics chip (WebGL2) when the browser has it, doing exactly what chroma() below does.
+   Without it, or for a frame too big for the chip, chroma() runs on the processor. Add ?nogl to the address to force that. */
+const KGL=(()=>{try{if(/[?&]nogl\b/.test(location.search))return null;
+  const cvs=document.createElement('canvas'),gl=cvs.getContext('webgl2',{premultipliedAlpha:false,preserveDrawingBuffer:true,antialias:false,depth:false,stencil:false});if(!gl)return null;
+  const MAX=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+  const sh=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x;};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;precision highp int;out vec4 o;uniform sampler2D T;uniform vec2 size;uniform vec2 kc;uniform float kl,t0,t1,sp,near;uniform int dom,spillOnly;
+void main(){ivec2 P=ivec2(int(gl_FragCoord.x),int(size.y)-1-int(gl_FragCoord.y));vec4 c=texelFetch(T,P,0);vec3 p=c.rgb*255.;float a=c.a;
+  float cb=-.168736*p.r-.331264*p.g+.5*p.b,cr=.5*p.r-.418688*p.g-.081312*p.b,nd=length(vec2(cb-kc.x,cr-kc.y))/kl;
+  if(nd<=t0){o=vec4(c.rgb,spillOnly==1?a:0.);return;}
+  if(sp>0.&&nd<near){float f=sp*(nd<t1?1.:1.-(nd-t1)/(near-t1));
+    if(dom==1){float m=max(p.r,p.b);if(p.g>m)p.g-=(p.g-m)*f;}else if(dom==2){float m=max(p.r,p.g);if(p.b>m)p.b-=(p.b-m)*f;}else{float m=max(p.g,p.b);if(p.r>m)p.r-=(p.r-m)*f;}}
+  if(nd<t1&&spillOnly==0){float x=(nd-t0)/(t1-t0);a*=x*x*(3.-2.*x);}
+  o=vec4(clamp(floor(p+.5),0.,255.)/255.,a);}`));
+  gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+  const U={};for(const n of['T','size','kc','kl','t0','t1','sp','near','dom','spillOnly'])U[n]=gl.getUniformLocation(pr,n);gl.uniform1i(U.T,0);
+  return{fits:(W,H)=>!gl.isContextLost()&&W<=MAX&&H<=MAX,
+    /* keys the picture on canvas c in place */
+    key(c,W,H,k,spillOnly){if(cvs.width!==W||cvs.height!==H){cvs.width=W;cvs.height=H;}
+      const[kr,kg,kb]=hexRgb(k.color),kcb=cbOf(kr,kg,kb),kcr=crOf(kr,kg,kb),kl=Math.max(22,Math.hypot(kcb,kcr)),t0=k.tol,t1=k.tol+Math.max(.02,k.soft);
+      gl.useProgram(pr);gl.viewport(0,0,W,H);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+      gl.uniform2f(U.size,W,H);gl.uniform2f(U.kc,kcb,kcr);gl.uniform1f(U.kl,kl);gl.uniform1f(U.t0,t0);gl.uniform1f(U.t1,t1);gl.uniform1f(U.sp,k.spill);gl.uniform1f(U.near,t1+.35);
+      gl.uniform1i(U.dom,kg>=kr&&kg>=kb?1:kb>=kr?2:0);gl.uniform1i(U.spillOnly,spillOnly?1:0);gl.drawArrays(gl.TRIANGLES,0,6);
+      const g=c.getContext('2d');g.save();g.globalCompositeOperation='copy';g.globalAlpha=1;g.filter='none';g.drawImage(cvs,0,0);g.restore();}};
+}catch(e){return null;}})();
 /* ---- one frame ---- */
 /* the subject of one frame (src: a playing video, or a canvas holding a frame) cut out at W×H.
    ai: the AI's answer for this frame, if it was worked out ahead of time */
 const VGC=document.createElement('canvas'),VGG=VGC.getContext('2d',{willReadFrequently:true});
 function frameCut(item,src,W,H,ai){
-  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:!isAI()});
+  const c=document.createElement('canvas');c.width=W;c.height=H;const useGL=!isAI()&&!!KGL&&KGL.fits(W,H),g=c.getContext('2d',{willReadFrequently:!isAI()&&!useGL});
   g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(src,0,0,W,H);
+  if(useGL){KGL.key(c,W,H,keyParams(item),false);return c;}
   if(!isAI()){let im;try{im=g.getImageData(0,0,W,H);}catch(e){return c;}chroma(im.data,keyParams(item));g.putImageData(im,0,0);return c;}
   const k=Math.min(1,VG/Math.max(item.w,item.h)),gw=Math.max(8,Math.round(item.w*k)),gh=Math.max(8,Math.round(item.h*k)),n=gw*gh;
   if(VGC.width!==gw||VGC.height!==gh){VGC.width=gw;VGC.height=gh;}

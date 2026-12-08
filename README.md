@@ -259,6 +259,9 @@ A timeline editor for text conversations that you export as a video.
 - **Projects:** save and open them as files. Work is also kept automatically. Video clips (video messages, a background video, call cameras) are kept in the browser with your work but aren't saved in project files.
 
 - **Spoiler photos:** a photo or video can arrive blurred or pixelated, with a small “Spoiler” label (or your own words). It’s tapped open full screen, clears as it zooms out, and stays clear in the chat afterwards. Choose Blurred or Pixelated under Spoiler in the message’s settings; it turns on opening full screen for you.
+- **Time on the phone:** the Look tab sets the time it starts at, a 12- or 24-hour clock, whether the clock moves on as the video plays, and whether the time stamps in the chat (like “Today 4:12 PM”) follow it, so the lock screen and the conversation agree.
+- **Lock screen notifications** show the sender’s profile picture or initials, with the app as a small badge in the corner, like a real phone.
+- **Save only part of it:** in the export window, choose The whole video or Only part of it, then set where it starts and ends (or use the playhead). A green band on the timeline shows the part; videos and GIFs both follow it.
 ---
 
 ## Delivery Reel

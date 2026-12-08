@@ -258,6 +258,7 @@ A timeline editor for text conversations that you export as a video.
 - **Use in Video Layers:** sends the finished video straight into Video Layers.
 - **Projects:** save and open them as files. Work is also kept automatically. Video clips (video messages, a background video, call cameras) are kept in the browser with your work but aren't saved in project files.
 
+- **Spoiler photos:** a photo or video can arrive blurred or pixelated, with a small “Spoiler” label (or your own words). It’s tapped open full screen, clears as it zooms out, and stays clear in the chat afterwards. Choose Blurred or Pixelated under Spoiler in the message’s settings; it turns on opening full screen for you.
 ---
 
 ## Delivery Reel

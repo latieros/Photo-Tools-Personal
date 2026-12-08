@@ -608,11 +608,31 @@ const dimsOf=src=>src.videoWidth?[src.videoWidth,src.videoHeight]:[src.naturalWi
 const imgOf=m=>{const v=vidOf(m);return v?v.el:(m.img||SAMPLE);},ratio=src=>{const[a,b]=dimsOf(src);return a/b;};
 const holdOf=m=>{const v=vidOf(m);return v&&m.holdVid!==false?v.dur:m.openHold;};
 function drawCover(src,r){const[iw,ih]=dimsOf(src),s=Math.max(r.w/iw,r.h/ih),dw=iw*s,dh=ih*s;ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();ctx.drawImage(src,r.x+(r.w-dw)/2,r.y+(r.h-dh)/2,dw,dh);ctx.restore();}
+/* ---------- spoilers: a photo or video that shows blurred or pixelated until it's opened full screen, and stays clear after that ---------- */
+let NOW=0;const SPC=document.createElement('canvas'),HAS_FILTER=(()=>{try{const g=document.createElement('canvas').getContext('2d');g.filter='blur(2px)';return g.filter==='blur(2px)';}catch(e){return false;}})();
+const spoilOn=m=>!!m&&(m.spoiler==='blur'||m.spoiler==='mosaic');
+/* still hidden at the time being drawn: until the moment it starts opening full screen */
+/* in styles where it can't be opened (a post, a call, an overlay) it just shows clear */
+function spoiledNow(m){if(!spoilOn(m))return false;const e=SCH&&SCH.ev?SCH.ev.find(x=>x.m===m):null;return!!(e&&e.openStart!=null&&NOW<e.openStart);}
+function drawSpoiler(src,r,kind,label){const[iw,ih]=dimsOf(src);if(!iw||!ih)return;const s=Math.max(r.w/iw,r.h/ih),cw=r.w/s,ch=r.h/s,mos=kind==='mosaic';
+  const n=mos?14:24,sw=Math.max(2,Math.round(r.w>=r.h?n:n*r.w/r.h)),sh=Math.max(2,Math.round(sw*r.h/r.w));if(SPC.width!==sw||SPC.height!==sh){SPC.width=sw;SPC.height=sh;}
+  const g=SPC.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.clearRect(0,0,sw,sh);try{g.drawImage(src,(iw-cw)/2,(ih-ch)/2,cw,ch,0,0,sw,sh);}catch(e){return;}
+  ctx.save();ctx.beginPath();ctx.rect(r.x,r.y,r.w,r.h);ctx.clip();
+  if(mos){ctx.imageSmoothingEnabled=false;ctx.drawImage(SPC,r.x,r.y,r.w,r.h);ctx.imageSmoothingEnabled=true;}
+  else{const b=Math.max(2,Math.min(r.w,r.h)/18),pad=b*2;ctx.imageSmoothingEnabled=true;if(HAS_FILTER)ctx.filter=`blur(${b.toFixed(1)}px)`;ctx.drawImage(SPC,r.x-pad,r.y-pad,r.w+pad*2,r.h+pad*2);ctx.filter='none';}
+  ctx.fillStyle='rgba(0,0,0,.18)';ctx.fillRect(r.x,r.y,r.w,r.h);
+  if(label!==false&&Math.min(r.w,r.h)>=90){const txt=String(label||'Spoiler').slice(0,24),fs=clamp(Math.min(r.w,r.h)*.085,18,34),is=fs*1.25;ctx.font=F(fs,600,'sys');
+    const tw=ctx.measureText(txt).width,pw=is+fs*.45+tw+fs*1.3,ph=fs*2,px=r.x+(r.w-pw)/2,py=r.y+(r.h-ph)/2;ctx.fillStyle='rgba(0,0,0,.45)';rr(px,py,pw,ph,ph/2);ctx.fill();
+    icon('eyeOff',px+fs*.65+is/2,py+ph/2,is,'#fff');ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(txt,px+fs*.65+is+fs*.45,py+ph/2+1);}
+  ctx.restore();}
+/* a message's photo or video filling r: the spoiler version while it's still hidden */
+function mediaCover(m,r){if(spoiledNow(m))drawSpoiler(imgOf(m),r,m.spoiler,m.spoilerText);else drawCover(imgOf(m),r);}
 function fitTail(t,maxW){if(ctx.measureText(t).width<=maxW)return t;let s=t;while(s.length>1&&ctx.measureText('…'+s).width>maxW)s=s.slice(1);return '…'+s;}
 function shadow(on,blur=14,a=.4){ctx.shadowColor=on?`rgba(0,0,0,${a})`:'transparent';ctx.shadowBlur=on?blur:0;ctx.shadowOffsetY=on?2:0;}
 const initials=n=>(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
 
 const ICON={
+  eyeOff:'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z',
   back:'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
   more:'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
   video:'M15 8v8H5V8h10m1-2H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4V7c0-.55-.45-1-1-1z',
@@ -658,7 +678,7 @@ function postHeader(m,x,y,w){
 /* ================= project model ================= */
 let uid=1;
 const rkey=()=>Math.random().toString(36).slice(2,9);
-function mk(o={}){return{from:'them',kind:'text',text:'',img:null,postUser:'',delay:.8,typing:1.2,typingAuto:true,keyboard:true,open:false,openHold:2,sound:'default',
+function mk(o={}){return{from:'them',kind:'text',text:'',img:null,postUser:'',delay:.8,typing:1.2,typingAuto:true,keyboard:true,open:false,openHold:2,spoiler:'',spoilerText:'',sound:'default',
   who:'',react:'',reactBy:'',reactDelay:1,replyTo:'',unsend:false,unsendAfter:2,voice:'',voiceLen:'0:08',voiceDur:0,voicePlay:true,voiceWait:true,vkey:'',vidInline:true,vidSound:true,holdVid:true,...o,key:o.key||rkey(),id:uid++};}
 function DEFAULT(){return{style:'ios',mode:'light',name:'Maya',status:'Active now',time:'9:41',receipt:'',iosColor:'Blue',dmColor:'Purple',avColor:'Green',kbSpeed:'Normal',startPause:.5,endHold:1.5,avatar:null,
   group:false,groupName:'',people:[],myName:'You',myColor:'#F0B232',color0:'#E5484D',ticks:'Read',lockPhone:'iPhone',lockApp:'Messages',lockDate:'Tuesday, October 6',wall:null,inputBar:'auto',lockIntro:false,lockCount:1,lockHold:1.2,txTint:'amber',txCustom:'#FFB547',txMe:null,txIntro:true,txOutro:true,txWide:true,rpgWide:true,rpgScene:'field',rpgWin:'blue',rpgCaps:false,rpgTitle:true,rpgTitleText:'CHAPTER 1',rpgEnd:'cont',rpgBg:null,callWide:true,callLayout:'grid',callAccent:'blue',callStart:'out',callEnd:true,callThemKey:'',callMeKey:'',postKind:'photo',postHandle:'maya.k',postCaption:'golden hour never misses',postLikes:1240,postTime:'2h',postImg:null,postKey:'',postAuthor:true,ovLook:'ios',ovShape:'auto',ovPosV:'bottom',ovPosH:'right',ovSize:1,ovShade:'soft',ovSound:false,ovChip:true,ovBgKey:'',ovBgImg:null,
@@ -715,7 +735,7 @@ function buildTx(){
     if(m.kind==='voice'&&m.voice&&m.voicePlay){e.voiceStart=e.arrive+.15;e.voiceEnd=e.voiceStart+voiceSecs(m);snd.push({t:e.voiceStart,type:'voice',i});if(m.voiceWait!==false)end=Math.max(end,e.voiceEnd+.4);}
     if(m.react){e.reactAt=e.arrive+Math.max(.2,m.reactDelay);snd.push({t:e.reactAt,type:'react',i});end=Math.max(end,e.reactAt+.7);}
     if(m.unsend){e.unsendAt=e.arrive+Math.max(.3,m.unsendAfter);end=Math.max(end,e.unsendAt+.9);}
-    if(m.open&&m.kind!=='text'&&m.kind!=='voice'&&!m.unsend){e.openTap=end+.2;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd+.3;snd.push({t:e.openTap,type:'tap',i});}
+    if((m.open||spoilOn(m))&&m.kind!=='text'&&m.kind!=='voice'&&!m.unsend){e.openTap=end+.2;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd+.3;snd.push({t:e.openTap,type:'tap',i});}
     else e.end=end;
     ev.push(e);t=e.end;});
   let dur=t+P.endHold;if(P.txOutro!==false){X.off=dur;dur+=TX_OUT;snd.push({t:X.off,type:'fx',v:'Off'});}
@@ -790,7 +810,7 @@ function txMainT(t,k){const X=SCH.tx||{},R={x:TXF.x,y:TXF.y,w:TXF.w,h:TXF.h},{cu
   let mediaR=null;
   ctx.save();chamfer(R.x,R.y,R.w,R.h,TXF.k);ctx.clip();ctx.fillStyle=k.dark;ctx.fillRect(R.x,R.y,R.w,R.h);txGrid(k,R.x,R.y,R.w,R.h,50);
   if(shown){const m=shown.m,vis=txMedia(m)&&cur&&(shown===prev||t>=cur.typeStart);
-    if(vis){drawCover(imgOf(m),R);if(m.kind==='post')postHeader(m,R.x,R.y,R.w);ctx.fillStyle=hexA(k.fg,.06);ctx.fillRect(R.x,R.y,R.w,R.h);mediaR=R;}
+    if(vis){mediaCover(m,R);if(m.kind==='post')postHeader(m,R.x,R.y,R.w);ctx.fillStyle=hexA(k.fg,.06);ctx.fillRect(R.x,R.y,R.w,R.h);mediaR=R;}
     else{const pp=personOf(m),img=m.from==='me'?P.txMe:pp?pp.avatar:P.avatar,pc=img?txPortrait(img):null;
       if(pc){const jit=cur&&shown===cur&&t>=cur.typeStart&&t<cur.typeEnd?Math.sin(t*41)*1.5:0;ctx.drawImage(pc,R.x,R.y+jit,R.w,R.h);}else txSilhouette(k,R.x,R.y,R.w,R.h);}}
   const sb=((t*260)%(R.h+300))-150,sg=ctx.createLinearGradient(0,R.y+sb-90,0,R.y+sb+90);sg.addColorStop(0,hexA(k.hi,0));sg.addColorStop(.5,hexA(k.hi,.07));sg.addColorStop(1,hexA(k.hi,0));ctx.fillStyle=sg;ctx.fillRect(R.x,R.y+sb-90,R.w,180);
@@ -948,7 +968,7 @@ function txMainW(t,k){const X=SCH.tx||{},{cur,div}=txLines(t),A=TXW.L,B=TXW.R,C=
     chamferM(x0,PY-52,nw,52,16,me);if(me){ctx.fillStyle=k.bg;ctx.fill();ctx.strokeStyle=k.fg;ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=k.fg;}else{ctx.fillStyle=k.fg;ctx.fill();ctx.fillStyle=k.bg;}
     spaced(lab,x0+28,PY-25,5,'left');}
   if(cur&&t>=cur.typeStart){let top=PY+72;
-    if(txMedia(cur.m)){const mr={x:C.x+30,y:PY+30,w:C.w-60,h:330};drawCover(imgOf(cur.m),mr);if(cur.m.kind==='post')postHeader(cur.m,mr.x,mr.y,mr.w);
+    if(txMedia(cur.m)){const mr={x:C.x+30,y:PY+30,w:C.w-60,h:330};mediaCover(cur.m,mr);if(cur.m.kind==='post')postHeader(cur.m,mr.x,mr.y,mr.w);
       txScan(mr.x,mr.y,mr.w,mr.h,.15);ctx.strokeStyle=hexA(k.fg,.6);ctx.lineWidth=2;ctx.strokeRect(mr.x,mr.y,mr.w,mr.h);mediaR=mr;top=PY+412;}
     txSay(t,k,cur,{x:C.x,y:PY,w:C.w,h:PH,fs:42,lh:62,pad:40,top});}
   else if(!cur||t<cur.start+.01){if(Math.floor(t*2.2)%2===0){ctx.fillStyle=k.fg;ctx.fillRect(C.x+40,PY+50,23,42);}}
@@ -1029,7 +1049,7 @@ function buildRpg(){
     if(m.kind==='voice'&&m.voice&&m.voicePlay){e.voiceStart=e.arrive+.15;e.voiceEnd=e.voiceStart+voiceSecs(m);snd.push({t:e.voiceStart,type:'voice',i});if(m.voiceWait!==false)end=Math.max(end,e.voiceEnd+.4);}
     if(m.react){e.reactAt=e.arrive+Math.max(.2,m.reactDelay);snd.push({t:e.reactAt,type:'fx',v:'Emote'});end=Math.max(end,e.reactAt+1);}
     if(m.unsend){e.unsendAt=e.arrive+Math.max(.3,m.unsendAfter);end=Math.max(end,e.unsendAt+1);}
-    if(m.open&&txMedia(m)&&!m.unsend){e.openTap=end+.2;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd+.3;snd.push({t:e.openTap,type:'tap',i});}
+    if((m.open||spoilOn(m))&&txMedia(m)&&!m.unsend){e.openTap=end+.2;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd+.3;snd.push({t:e.openTap,type:'tap',i});}
     else e.end=end;
     ev.push(e);t=e.end;});
   let dur=t+P.endHold;const ek=P.rpgEnd||'cont';
@@ -1163,7 +1183,7 @@ function drawRpg(t){const th=rpgTh(),S=SCH.rpg||{},Ly=rpgLay(),u=Ly.u;ctx.save()
   if(boxOn&&cur.voiceStart!=null&&t>=cur.voiceStart&&t<cur.voiceEnd){const F0=act==='R'?R:L;for(let k=0;k<3;k++){const ph=((t-cur.voiceStart)*.8+k/3)%1;ctx.globalAlpha=1-ph;ctx.font=F(56,400,'sys');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('♪',F0.x+F0.w/2+Math.sin(ph*6+k)*40,F0.y-20-ph*160);ctx.globalAlpha=1;}}
   let mediaR=null;
   if(boxOn&&txMedia(cur.m)&&t>=cur.typeStart){const qq=clamp((t-cur.typeStart)/.25,0,1),qs=Math.ceil(qq*4)/4,R0=Ly.item,hh=Math.max(4*u,R0.h*qs);
-    rpgWinBox(R0.x,R0.y+(R0.h-hh)/2,R0.w,hh,th,u);if(qs>=1){mediaR={x:R0.x+3*u,y:R0.y+3*u,w:R0.w-6*u,h:R0.h-6*u};drawCover(imgOf(cur.m),mediaR);if(cur.m.kind==='post')postHeader(cur.m,mediaR.x,mediaR.y,mediaR.w);}}
+    rpgWinBox(R0.x,R0.y+(R0.h-hh)/2,R0.w,hh,th,u);if(qs>=1){mediaR={x:R0.x+3*u,y:R0.y+3*u,w:R0.w-6*u,h:R0.h-6*u};mediaCover(cur.m,mediaR);if(cur.m.kind==='post')postHeader(cur.m,mediaR.x,mediaR.y,mediaR.w);}}
   if(boxOn)rpgDialog(t,cur,th,Ly);
   if(div&&div.card&&t<div.end)rpgCard(t,div,Ly);
   if(S.end!=null&&t>=S.end)rpgEndDraw(t-S.end,Ly);
@@ -1424,7 +1444,7 @@ function drawPostComment(m,e,t,y,indent,c){const{lines,tw,h,gone,media}=postComm
   ctx.font=F(26,400,'sys');ctx.fillStyle=c.mu;ctx.fillText(timeAgo(e,t),xx,y+27);
   let yy=y+44;if(gone){ctx.font=`italic 400 30px ${FAM.sys}`;ctx.fillStyle=c.mu;ctx.fillText('Comment deleted',tx,yy+20);yy+=40;}
   else{ctx.font=F(30,400,'sys');ctx.fillStyle=c.fg;lines.forEach((l,k)=>ctx.fillText(l,tx,yy+20+k*40));yy+=lines.length*40;
-    if(media){const mw=tw,mh=Math.min(420,Math.round(tw*.75));ctx.save();rr(tx,yy+8,mw,mh,16);ctx.clip();drawCover(imgOf(m),{x:tx,y:yy+8,w:mw,h:mh});if(m.kind!=='photo')icon('play',tx+mw/2,yy+8+mh/2,100,'#fff');ctx.restore();yy+=mh+14;}}
+    if(media){const mw=tw,mh=Math.min(420,Math.round(tw*.75));ctx.save();rr(tx,yy+8,mw,mh,16);ctx.clip();mediaCover(m,{x:tx,y:yy+8,w:mw,h:mh});if(m.kind!=='photo')icon('play',tx+mw/2,yy+8+mh/2,100,'#fff');ctx.restore();yy+=mh+14;}}
   if(!gone){ctx.font=F(24,600,'sys');ctx.fillStyle=c.mu;ctx.fillText('Reply',tx,yy+28);
     const liked=e.reactAt!=null&&t>=e.reactAt,pq=liked?clamp((t-e.reactAt)/.3,0,1):0,sc=liked?.6+.4*backO(pq):1,n=(m.reactCount||0)+(liked?1:0);
     ctx.save();ctx.translate(W-60,y+30);ctx.scale(sc,sc);heartIcon(0,0,30,liked?c.heart:c.mu,liked);ctx.restore();if(n>0){ctx.font=F(22,400,'sys');ctx.fillStyle=c.mu;ctx.textAlign='center';ctx.fillText(nLikes(n),W-60,y+66);ctx.textAlign='left';}
@@ -1499,7 +1519,7 @@ function build(){
       if(m.kind==='voice'&&m.voice&&m.voicePlay&&!lock){e.voiceStart=e.popEnd+.3;e.voiceEnd=e.voiceStart+voiceSecs(m);snd.push({t:e.voiceStart,type:'voice',i});if(m.voiceWait!==false)end=Math.max(end,e.voiceEnd);}
       if(m.react){const by=m.reactBy||(m.from==='me'?'them':'me');e.reactAt=e.arrive+Math.max(.2,m.reactDelay);if(!(lock&&(m.from!=='me'||by==='me')))snd.push({t:e.reactAt,type:'react',i});end=Math.max(end,e.reactAt+.35);}
       if(m.unsend){e.unsendAt=e.arrive+Math.max(.3,m.unsendAfter);end=Math.max(end,e.unsendAt+.5);}}
-    if(m.open&&m.kind!=='text'&&m.kind!=='voice'&&m.from!=='divider'&&!lock&&!m.unsend&&P.style!=='overlay'&&P.style!=='post'){e.openTap=end+.4;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd;snd.push({t:e.openTap,type:'tap',i});}
+    if((m.open||spoilOn(m))&&m.kind!=='text'&&m.kind!=='voice'&&m.from!=='divider'&&!lock&&!m.unsend&&P.style!=='overlay'&&P.style!=='post'){e.openTap=end+.4;e.openStart=e.openTap+.35;e.openFull=e.openStart+.55;e.closeStart=e.openFull+holdOf(m);e.closeEnd=e.closeStart+.45;e.end=e.closeEnd;snd.push({t:e.openTap,type:'tap',i});}
     else e.end=end;
     if(e.keys)kb.push([e.kbUp,e.arrive+.45]);
     ev.push(e);t=e.end;
@@ -1656,7 +1676,7 @@ function drawThread(L,c,t){
         if(qAbove){drawQuoteAbove(q,m,x,yy,w,qAbove,me,c,L);yy+=qAbove;}
         yy+=above;const by=yy;
         if(m.isTyping){bubble(m,x,by,w,bh,first,lst,c);for(let k=0;k<3;k++){const ph=t*Math.PI*2*1.3-k*.75,up=Math.max(0,Math.sin(ph));ctx.save();ctx.globalAlpha*=(.35+.65*up);ctx.fillStyle=c.dots;ctx.beginPath();ctx.arc(x+w/2+(k-1)*L.lh*.56,by+bh/2-6*up,L.lh*.17,0,Math.PI*2);ctx.fill();ctx.restore();}}
-        else if(media){ctx.save();rr(x,by,w,bh,L.photoR);ctx.clip();drawCover(imgOf(m),{x,y:by,w,h:bh});
+        else if(media){ctx.save();rr(x,by,w,bh,L.photoR);ctx.clip();mediaCover(m,{x,y:by,w,h:bh});
           if(m.kind!=='photo'&&!vidRolling(m,e,t)){ctx.fillStyle='rgba(0,0,0,.12)';ctx.fillRect(x,by,w,bh);shadow(true,18,.35);icon('play',x+w/2,by+bh/2,150,'#fff');shadow(false);}
           if(m.kind==='post')postHeader(m,x,by,w);
           if(st==='dm'&&m.kind!=='photo'){ctx.fillStyle='#fff';rr(x+34,by+bh-102,62,62,14);ctx.fill();icon('play',x+66,by+bh-71,40,'#111');}
@@ -1707,7 +1727,7 @@ function drawDiscord(L,c,t){
       const nw=ctx.measureText(nameOf(m)).width;ctx.font=F(24,400,'sys');ctx.fillStyle=c.mu;ctx.fillText('Today at '+timeLabel(e.i),x0+nw+16,yy+38);yy+=headH;}
     if(lines){ctx.font=L.font;ctx.fillStyle=c.fg;ctx.textAlign='left';ctx.textBaseline='middle';lines.forEach((l,k)=>ctx.fillText(l,x0,yy+L.lh*(k+.5)));}
     else if(m.kind==='voice'){ctx.fillStyle=c.them;rr(x0,yy+6,600,88,14);ctx.fill();drawVoice(m,e,x0,yy+6,600,88,false,c,t);}
-    else{const r={x:x0,y:yy+6,w:ph.w,h:ph.h};ctx.save();rr(r.x,r.y,r.w,r.h,16);ctx.clip();drawCover(imgOf(m),r);if(m.kind!=='photo'&&!vidRolling(m,e,t)){ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(r.x,r.y,r.w,r.h);icon('play',r.x+r.w/2,r.y+r.h/2,130,'#fff');}if(m.kind==='post')postHeader(m,r.x,r.y,r.w);ctx.restore();rects[e.i]=r;}
+    else{const r={x:x0,y:yy+6,w:ph.w,h:ph.h};ctx.save();rr(r.x,r.y,r.w,r.h,16);ctx.clip();mediaCover(m,r);if(m.kind!=='photo'&&!vidRolling(m,e,t)){ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(r.x,r.y,r.w,r.h);icon('play',r.x+r.w/2,r.y+r.h/2,130,'#fff');}if(m.kind==='post')postHeader(m,r.x,r.y,r.w);ctx.restore();rects[e.i]=r;}
     if(rp>0){const ry=yy+ch+10,mine=(m.reactBy||(m.from==='me'?'them':'me'))==='me';ctx.save();ctx.globalAlpha*=Math.min(1,rp*2);ctx.font=F(28,600,'sys');const pw=110;
       ctx.fillStyle=mine?'rgba(88,101,242,.16)':c.them;rr(x0,ry,pw,52,10);ctx.fill();ctx.strokeStyle=mine?'#5865F2':c.line;ctx.lineWidth=2;ctx.stroke();ctx.textAlign='left';ctx.textBaseline='middle';ctx.font=F(30,400,'sys');ctx.fillStyle=c.fg;ctx.fillText(m.react,x0+14,ry+27);ctx.font=F(26,600,'sys');ctx.fillStyle=mine?'#949CF7':c.mu;ctx.fillText('1',x0+70,ry+27);ctx.restore();}
     ctx.restore();
@@ -1742,7 +1762,7 @@ function drawLock(t){
     else{ctx.fillStyle='rgba(246,243,250,.95)';rr(x,cy,cw,hc,44);ctx.fill();ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+66,cy+66,34,0,Math.PI*2);ctx.fill();ctx.fillStyle=col==='#FFFC00'?'#111':'#fff';ctx.font=F(32,500,'rob');ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((P.lockApp[0]||'?').toUpperCase(),x+66,cy+67);
       ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle='#45464F';ctx.font=F(26,500,'rob');ctx.fillText(P.lockApp+' • now',x+122,cy+56);ctx.fillStyle='#1B1B1F';ctx.font=F(32,700,'rob');ctx.fillText(fitEnd(title,cw-(thumb?280:160)),x+122,cy+100);
       ctx.font=F(33,400,'rob');ls.forEach((l,k)=>ctx.fillText(l,x+122,cy+146+k*44));}
-    if(thumb){ctx.save();rr(x+cw-130,cy+(hc-104)/2,104,104,16);ctx.clip();drawCover(imgOf(m),{x:x+cw-130,y:cy+(hc-104)/2,w:104,h:104});ctx.restore();}
+    if(thumb){ctx.save();rr(x+cw-130,cy+(hc-104)/2,104,104,16);ctx.clip();mediaCover(m,{x:x+cw-130,y:cy+(hc-104)/2,w:104,h:104});ctx.restore();}
     ctx.restore();y+=eff;}
   if(ios){[[150,'flashlight'],[W-150,'camera']].forEach(([cx,ic])=>{ctx.fillStyle='rgba(30,30,30,.45)';ctx.beginPath();ctx.arc(cx,H-190,52,0,Math.PI*2);ctx.fill();icon(ic,cx,H-190,48,'#fff');});homeBar('#fff');}
   else{icon('call',110,H-150,52,'#fff');icon('camera',W-110,H-150,52,'#fff');icon('lock',W/2,H-160,44,'#fff');homeBar('#fff',220);}
@@ -1832,7 +1852,7 @@ function drawViewer(e,r0,t,c){
   ctx.fillStyle=`rgba(0,0,0,${q})`;ctx.fillRect(0,0,W,H);
   const src=imgOf(m),ra=ratio(src),area=W>H?{x:0,y:130,w:W,h:H-260}:{x:0,y:300,w:W,h:H-640};let fw=area.w,fh=fw/ra;if(fh>area.h){fh=area.h;fw=fh*ra;}
   const r1={x:(W-fw)/2,y:area.y+(area.h-fh)/2,w:fw,h:fh},L=(a,b)=>a+(b-a)*q,r={x:L(r0.x,r1.x),y:L(r0.y,r1.y),w:L(r0.w,r1.w),h:L(r0.h,r1.h)};
-  ctx.save();rr(r.x,r.y,r.w,r.h,LAY[P.style].photoR*(1-q));ctx.clip();drawCover(src,r);if(m.kind==='post')postHeader(m,r.x,r.y,r.w);
+  ctx.save();rr(r.x,r.y,r.w,r.h,LAY[P.style].photoR*(1-q));ctx.clip();drawCover(src,r);if(spoilOn(m)&&t<e.openFull){ctx.globalAlpha=clamp(1-q*1.7,0,1);drawSpoiler(src,r,m.spoiler,m.spoilerText);ctx.globalAlpha=1;}if(m.kind==='post')postHeader(m,r.x,r.y,r.w);
   if(m.kind==='video'&&q<1){ctx.globalAlpha=1-q;icon('play',r.x+r.w/2,r.y+r.h/2,150,'#fff');ctx.globalAlpha=1;}ctx.restore();
   let d='Today';for(let i=e.i;i>=0;i--)if(P.msgs[i].from==='divider'){d=P.msgs[i].text;break;}
   const who=m.from==='me'?'You':nameOf(m),wh='#fff',gr='#A1A1A6';
@@ -1857,7 +1877,7 @@ function barMode(){const v=P.inputBar||'auto';if(v==='auto')return SCH.ev.some(e
 /* start on the lock screen: their first messages arrive as notifications, the top one is tapped, and the chat opens */
 const OFF={};function offCv(n){if(!OFF[n]){const c=document.createElement('canvas');c.width=W;c.height=H;OFF[n]={c,g:c.getContext('2d')};}return OFF[n];}
 function drawFrame(t){
-  fitCanvas();
+  NOW=t;fitCanvas();
   if(P.style==='lock'){ctx.save();drawLock(t);ctx.restore();return;}
   const I=SCH.intro;
   if(I&&t<I.open){ctx.save();const card=drawLock(t);ctx.restore();
@@ -2211,7 +2231,10 @@ function msgPanel(p){
     if(m.unsend)p.append(rangeF('i-unsd','Unsent after',.3,10,.05,m.unsendAfter,fmtS,v=>{m.unsendAfter=v;soft();}));
   }
   if(m.from!=='divider'&&m.kind!=='text'&&m.kind!=='voice'&&!['call','overlay','post'].includes(P.style)){
-    p.append(checkF('i-open','Tap to open it full screen after it arrives',m.open,v=>{m.open=v;refresh();}));
+    p.append(segF('i-spoil','Spoiler',[['none','Off'],['blur','Blurred'],['mosaic','Pixelated']],spoilOn(m)?m.spoiler:'none',v=>{m.spoiler=v==='none'?'':v;if(m.spoiler)m.open=true;refresh();}));
+    if(spoilOn(m)){p.append(textF('i-spt','Label on it',m.spoilerText,v=>{m.spoilerText=v;drawNow();save();},'Spoiler'));
+      p.append(h('p',{class:'help'},'It shows '+(m.spoiler==='mosaic'?'pixelated':'blurred')+' in the chat. When it’s tapped open full screen it clears, and it stays clear after it closes. Leave the label empty for “Spoiler”.'));}
+    p.append(checkF('i-open','Tap to open it full screen after it arrives',m.open||spoilOn(m),v=>{m.open=v;if(!v)m.spoiler='';refresh();}));
     if(m.open&&vidOf(m))p.append(checkF('i-hvid','Stay open for the whole video',m.holdVid!==false,v=>{m.holdVid=v;if(!v)m.openHold=Math.min(10,vidOf(m).dur);refresh();}));
     if(m.open&&!(vidOf(m)&&m.holdVid!==false))p.append(rangeF('i-hold','Stays open for',.3,vidOf(m)?Math.max(10,Math.ceil(vidOf(m).dur)):10,.05,m.openHold,fmtS,v=>{m.openHold=v;soft();}));
   }

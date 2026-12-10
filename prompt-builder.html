@@ -226,6 +226,11 @@ textarea{resize:vertical;line-height:1.5}
 .mineform{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px dashed var(--accent);border-radius:10px;background:var(--soft)}
 .mineform .irow{align-items:flex-end}
 .mineform .irow>.field:first-child{flex:1}
+.chbox{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px dashed var(--accent);border-radius:10px;background:var(--soft)}
+.chbox>label{font-size:13px;font-weight:500}
+.chtitle{font:600 14px/1.2 var(--f-display)}
+.chpic img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.secs>.chbox{background:var(--panel)}
 .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 2px}
 .addrow select{width:auto}
 .addrow .help{flex-basis:100%}
@@ -290,7 +295,7 @@ body.aiwait .stext,body.aiwait #out{opacity:.7}
   </section>
 
   <section class="stage" aria-label="The parts of the prompt">
-    <div class="toprow"><span class="help">Each part has its own 🎲 dice, 🔓 lock and ✨ more detail. Rename, reorder or add parts, and type in any of them to make it your own.</span><b id="count2"></b><button type="button" id="copyTop" class="primary">Copy prompt</button></div>
+    <div class="toprow"><span class="help">Each part has its own 🎲 dice, 🔓 lock, ✨ more detail and ✏️ change with your words or a picture. Rename, reorder or add parts, and type in any of them.</span><b id="count2"></b><button type="button" id="chAll">✏️ Change the whole prompt</button><button type="button" id="copyTop" class="primary">Copy prompt</button></div>
     <div class="secs" id="secs"></div>
   </section>
 
@@ -694,7 +699,7 @@ function moveSec(k,d){const ks=secKeys(),i=ks.indexOf(k),j=i+d;if(i<0||j<0||j>=k
 function addSec(idea){const id=rndCode(6),k='c-'+id;S.custom=(S.custom||[]).concat([{id,idea:IDEAS[idea]?idea:''}]);sec(k);changed();
   requestAnimationFrame(()=>{const c=document.querySelector(`[data-k="${k}"]`);if(c){c.scrollIntoView({block:'center',behavior:'smooth'});const f=c.querySelector(idea?'textarea':'.stitle');if(f)f.focus();}});}
 function dropSec(k){S.custom=(S.custom||[]).filter(c=>'c-'+c.id!==k);delete S.secs[k];if(Array.isArray(S.order))S.order=S.order.filter(x=>x!==k);changed();toast('Part removed. Undo brings it back.');}
-function renderSecs(){const box=$('secs');box.innerHTML='';const ks=secKeys();
+function renderSecs(){const box=$('secs');box.innerHTML='';const ks=secKeys();if(CH.open.has('__all'))box.append(changeBox('__all'));
   ks.forEach((k,idx)=>{const s=sec(k),cu=k.startsWith('c-'),c=cu?customOf(k):null,own=s.text!=null||!!(s.name&&s.name.trim()),
       ta=h('textarea',{class:'stext',id:'t-'+k,rows:3,spellcheck:'true','aria-label':titleOf(k),placeholder:cu?'Write this part yourself, or press ✨ to let the AI write it.':''});ta.value=textOf(k);ta.disabled=!s.on;
     ta.oninput=()=>{s.text=ta.value;autosize(ta);card.classList.add('own');outNow();save();};
@@ -704,7 +709,7 @@ function renderSecs(){const box=$('secs');box.innerHTML='';const ks=secKeys();
     const ib=(lab,txt,fn,extra,attrs)=>h('button',{type:'button',class:'ib'+(extra?' '+extra:''),title:lab,'aria-label':lab+': '+titleOf(k),onclick:fn,...(attrs||{})},txt);
     const tools=h('span',{class:'stools'});
     if(own)tools.append(ib('Back to the generated text and name','↺',()=>{s.text=null;s.title=null;s.name='';renderSecs();outNow();save();}));
-    tools.append(ib(cu&&!textOf(k).trim()?'Write it (AI)':'More detail (AI)','✨',()=>expand(k)),ib(s.locked?'Unlock':'Lock it so the dice leave it alone',s.locked?'🔒':'🔓',()=>{if(!s.locked&&s.text==null)s.text=textOf(k);s.locked=!s.locked;renderSecs();save();},s.locked?'on':''));
+    tools.append(ib('Change it with your words or a picture (AI)','✏️',()=>toggleChange(k),CH.open.has(k)?'on':''),ib(cu&&!textOf(k).trim()?'Write it (AI)':'More detail (AI)','✨',()=>expand(k)),ib(s.locked?'Unlock':'Lock it so the dice leave it alone',s.locked?'🔒':'🔓',()=>{if(!s.locked&&s.text==null)s.text=textOf(k);s.locked=!s.locked;renderSecs();save();},s.locked?'on':''));
     if(!cu||IDEAS[c&&c.idea])tools.append(ib('Roll this part again','🎲',()=>{if(s.locked){toast('Unlock it first.');return;}rollSec(k);changed();}));
     const mv=h('span',{class:'stools mv'},ib('Move up','↑',()=>moveSec(k,-1),'',{disabled:idx===0,'data-mv':'-1'}),ib('Move down','↓',()=>moveSec(k,1),'',{disabled:idx===ks.length-1,'data-mv':'1'}));
     if(cu)mv.append(ib('Remove this part','✕',()=>dropSec(k)));
@@ -712,7 +717,7 @@ function renderSecs(){const box=$('secs');box.innerHTML='';const ks=secKeys();
     if(k.startsWith('panel')){const i=+k.slice(5);pick=h('select',{'aria-label':'Shot for '+panels()[i]});Object.entries(SHOTS).forEach(([v,o])=>pick.append(h('option',{value:v},o.title.toLowerCase().replace(/^./,ch=>ch.toUpperCase()))));pick.value=shotOf(i);
       pick.onchange=()=>{S.shots[i]=pick.value;s.text=null;s.title=null;changed();};}
     const card=h('div',{class:'sec'+(s.on?'':' off')+(own?' own':'')+(s.locked?' locked':'')+(cu?' mine':''),'data-k':k},
-      h('div',{class:'shead'},h('label',{class:'chk'},on),nm,pick,h('span',{class:'spacer'}),tools,mv),ta);
+      h('div',{class:'shead'},h('label',{class:'chk'},on),nm,pick,h('span',{class:'spacer'}),tools,mv),ta,CH.open.has(k)?changeBox(k):null);
     box.append(card);requestAnimationFrame(()=>autosize(ta));});
   const sel=h('select',{'aria-label':'Add a ready-made part'},h('option',{value:''},'Add a ready-made part…'),...Object.entries(IDEAS).map(([k,v])=>h('option',{value:k},cap(v.title.toLowerCase()))));
   sel.onchange=()=>{if(sel.value)addSec(sel.value);};
@@ -811,6 +816,7 @@ function renderSaved(){const f=$('savedF');f.innerHTML='';const list=savedList()
 
 /* ---------- copying and saving the text ---------- */
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into your image generator.');}catch(e){const ta=$('out');ta.focus();ta.select();try{document.execCommand('copy');toast('Copied.');}catch(_){toast('Select the text and copy it yourself.');}}}
+$('chAll').onclick=()=>toggleChange('__all');
 $('copyBtn').onclick=()=>copyText(promptText());$('copyTop').onclick=()=>copyText(promptText());
 $('dlBtn').onclick=async()=>{const m=await saveFile(new Blob([promptText()],{type:'text/plain'}),`prompt-${rndCode()}.txt`);say(m);};
 $('shareBtn').onclick=async()=>{try{await navigator.share({text:promptText()});}catch(e){}};
@@ -894,12 +900,66 @@ async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock
       prompt:blank?`You write prompts for AI image generators. Write the section named below from scratch, about 60 to 120 words, matching the rest of the prompt in style, detail and subject. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt:\n${promptText()}`:`You improve prompts for AI image generators. Rewrite the section below so it is about one and a half to two times as long, more vivid and more specific, keeping every existing detail and its purpose. If it has two short paragraphs, keep two. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt, for context:\n${promptText()}\n\nSection to rewrite:\n${cur}`});
     if(j&&j.text){s.text=String(j.text).trim();changed();}});}
 
+/* ---------- change a part, or the whole prompt, around your own words and/or a picture (AI) ---------- */
+const CH={open:new Set(),words:{},pic:{}};
+const CH_HINT={intro:'e.g. more playful and colorful, like a summer zine',layout:'e.g. make it a square poster with three photos in a row',character:'e.g. move it all to a snowy mountain village at dawn',
+  fashion:'e.g. make it all red leather with gold jewelry',type:'e.g. the headline says MIDNIGHT in chrome letters',finish:'e.g. make it look like an old Polaroid',avoid:'e.g. also avoid sunglasses and hats',
+  __all:'e.g. turn it into a rainy autumn version, but keep the layout'};
+const chHint=k=>CH_HINT[k]||(k.startsWith('panel')?'e.g. she’s sitting on a bench, laughing':'e.g. say what should change');
+function toggleChange(k){if(CH.open.has(k))CH.open.delete(k);else CH.open.add(k);renderSecs();
+  requestAnimationFrame(()=>{const t=document.querySelector(`[data-ch="${k}"] textarea`);if(t){t.focus();if(k==='__all')t.scrollIntoView({block:'center',behavior:'smooth'});}});}
+function changeBox(k){const all=k==='__all',pic=CH.pic[k],box=h('div',{class:'chbox','data-ch':k}),wid='ch-'+k.replace(/[^\w-]/g,'');
+  const words=h('textarea',{id:wid,rows:2,placeholder:chHint(k)});words.value=CH.words[k]||'';words.oninput=()=>{CH.words[k]=words.value;};
+  words.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();changeSec(k);}};
+  const pk=h('input',{type:'file',accept:'image/*',id:wid+'-p'});pk.onchange=async e=>{const f=e.target.files[0];e.target.value='';const img=await prepImage(f);if(img){CH.pic[k]=img;box.replaceWith(changeBox(k));}};
+  box.append(...[all?h('b',{class:'chtitle'},'✏️ Change the whole prompt'):null,h('label',{for:wid},all?'What should change?':'What should change in this part?'),words,
+    h('div',{class:'row chpic'},pic?h('img',{src:pic.dataUrl,alt:'The picture to work in'}):null,h('label',{class:'btn',for:wid+'-p'},pic?'Another picture':'＋ Add a picture',pk),
+      pic?h('button',{type:'button',onclick:()=>{delete CH.pic[k];box.replaceWith(changeBox(k));}},'Remove picture'):null),
+    h('p',{class:'help'},all?'Every part that isn’t locked is rewritten together, so they stay consistent. A picture brings in whatever fits each part: the outfit, colors, setting, pose or look.'
+      :'Words, a picture, or both. A picture brings in whatever fits this part, like the outfit and colors for Fashion styling or the setting and light for the scene.'),
+    h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:()=>changeSec(k)},all?'✏️ Change everything':'✏️ Change it'),h('button',{type:'button',onclick:()=>toggleChange(k)},'Cancel'))].filter(Boolean));
+  return box;}
+const PIC_NOTE='From the attached picture, take whatever belongs in each section (for example the outfit, fabrics and accessories, the colors, the setting and light, the pose, the lettering or the photographic look) and work it in. Describe any person only by what can be seen; never name or identify them.';
+async function changeSec(k){const words=(CH.words[k]||'').trim(),pic=CH.pic[k]||null;if(!words&&!pic){toast('Type what should change, or add a picture.');return;}
+  const done=()=>{CH.open.delete(k);delete CH.words[k];delete CH.pic[k];};
+  if(k==='__all'){const ks=secKeys().filter(x=>sec(x).on&&!sec(x).locked&&textOf(x).trim());if(!ks.length){toast('Every part is locked or empty.');return;}
+    const props={};ks.forEach(x=>props[x]={type:'string',description:titleOf(x)});const locked=secKeys().filter(x=>sec(x).on&&sec(x).locked&&textOf(x).trim());
+    await aiRun('Changing the whole prompt…',async()=>{
+      const j=await AI.ask({image:pic,schema:{type:'object',additionalProperties:false,required:ks,properties:props},
+        prompt:`You adapt prompts for AI image generators. Rewrite every section listed below so the whole prompt follows the requested change${pic?' and the attached reference picture':''}, consistently across all sections. Keep each section's purpose, style and level of detail (at least as long as it is now), and keep whatever the change doesn't touch.
+${words?`Requested change: ${words}
+`:''}${pic?PIC_NOTE+'\n':''}${RULES}
+${locked.length?`These locked sections must stay exactly as they are; use them only for context:
+${locked.map(x=>titleOf(x)+': '+textOf(x)).join('\n')}
+`:''}
+Sections to rewrite. Answer with one field per section, using the key in angle brackets:
+${ks.map(x=>`<${x}> ${titleOf(x)}
+${textOf(x)}`).join('\n\n')}`});
+      let n=0;for(const x of ks)if(j&&typeof j[x]==='string'&&j[x].trim()){sec(x).text=j[x].trim();n++;}
+      done();changed();toast(`Changed ${n} part${n===1?'':'s'}. Undo takes it all back.`);});
+    return;}
+  const s=sec(k);if(s.locked){toast('Unlock it first.');return;}
+  await aiRun('Changing '+titleOf(k).toLowerCase()+'…',async()=>{
+    const j=await AI.ask({image:pic,schema:{type:'object',additionalProperties:false,required:['text'],properties:{text:{type:'string'}}},
+      prompt:`You adapt prompts for AI image generators. Rewrite the section below so it follows the requested change${pic?' and the attached reference picture':''}. Keep its purpose, style and level of detail (at least as long as it is now), and change only what the request${pic?' and picture':''} call for.
+${words?`Requested change: ${words}
+`:''}${pic?PIC_NOTE.replace('each section','this section')+'\n':''}${RULES}
+Section: ${titleOf(k)}
+The rest of the prompt, for context:
+${promptText()}
+
+Section to rewrite:
+${textOf(k)||'(empty: write it from scratch)'}`});
+    if(j&&j.text){s.text=String(j.text).trim();done();changed();toast('Changed. Undo takes it back.');}});}
+
 /* ---------- the photo for "From a photo" ---------- */
-async function setPhoto(f){if(!f||!/^image\//.test(f.type||'')&&!/\.(png|jpe?g|webp|gif|avif|heic)$/i.test(f.name||'')){toast('That isn’t a picture.');return;}
+/* a picture made ready for the AI: at most 1568 pixels across, as a JPG */
+async function prepImage(f){if(!f||!/^image\//.test(f.type||'')&&!/\.(png|jpe?g|webp|gif|avif|heic)$/i.test(f.name||'')){toast('That isn’t a picture.');return null;}
   let im=null;try{im=await createImageBitmap(f);}catch(e){im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=URL.createObjectURL(f);});}
-  if(!im){toast('That picture couldn’t be opened. Try JPG or PNG.');return;}
+  if(!im){toast('That picture couldn’t be opened. Try JPG or PNG.');return null;}
   const k=Math.min(1,1568/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),dataUrl=c.toDataURL('image/jpeg',.9);PHOTO={blob,dataUrl,base64:dataUrl.split(',')[1],mediaType:'image/jpeg'};
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),dataUrl=c.toDataURL('image/jpeg',.9);c.width=c.height=0;return{blob,dataUrl,base64:dataUrl.split(',')[1],mediaType:'image/jpeg',name:f.name||'picture'};}
+async function setPhoto(f){const img=await prepImage(f);if(!img)return;PHOTO=img;const dataUrl=img.dataUrl;
   $('pthumb').src=dataUrl;$('pthumb').hidden=false;$('pname').textContent=f.name||'Your photo';$('pread').disabled=false;}
 ['ppick'].forEach(id=>$(id).onchange=e=>{setPhoto(e.target.files[0]);e.target.value='';});
 $('pread').onclick=fromPhoto;

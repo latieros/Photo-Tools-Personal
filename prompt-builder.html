@@ -766,11 +766,59 @@ function groupSel(id,base,mine,val,on){const s=h('select',{id});Object.entries(b
 let EDITING=null;
 /* the buttons under a dropdown: make your own from the one shown, and change or delete one of yours */
 function mineRow(kind){const isT=kind==='theme',key=isT?S.theme:S.layout,lib=isT?MY.themes:MY.layouts,mine=!!lib[key],box=h('div',{class:'minebox'});
-  box.append(h('div',{class:'row'},h('button',{type:'button',onclick:()=>newMine(kind)},isT?'＋ My own theme':'＋ My own layout'),
+  box.append(h('div',{class:'row'},isT?h('button',{type:'button','aria-expanded':String(AIT.open),onclick:()=>{AIT.open=!AIT.open;renderOpts();if(AIT.open)requestAnimationFrame(()=>{const t=$('ait-words');if(t)t.focus();});}},'✨ Make a theme with AI'):null,
+    h('button',{type:'button',onclick:()=>newMine(kind)},isT?'＋ My own theme':'＋ My own layout'),
     mine?h('button',{type:'button','aria-expanded':String(EDITING===kind),onclick:()=>{EDITING=EDITING===kind?null:kind;renderOpts();}},EDITING===kind?'Done':'Change it'):null,
     mine?h('button',{type:'button',onclick:()=>{const nm=lib[key].name;delete lib[key];saveMine();EDITING=null;if(isT){S.theme='bluehour';themeWords();}else setLayout('two');changed();toast(`“${nm}” deleted.`);}},'Delete it'):null));
+  if(isT&&AIT.open)box.append(aiThemeBox());
   if(mine&&EDITING===kind)box.append(isT?themeForm(lib[key]):layoutForm(lib[key]));
   return box;}
+/* ---------- a whole theme written by the AI from your words (and a picture, if you like), ready to edit ---------- */
+const AIT={open:false,words:'',pic:null};
+function aiThemeBox(){const box=h('div',{class:'chbox'}),w=h('textarea',{id:'ait-words',rows:3,placeholder:'e.g. abandoned seaside theme park at dusk, cotton-candy colors, a little melancholic, Y2K fashion'});
+  w.value=AIT.words;w.oninput=()=>{AIT.words=w.value;};w.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();makeTheme();}};
+  const pk=h('input',{type:'file',accept:'image/*',id:'ait-pic'});pk.onchange=async e=>{const f=e.target.files[0];e.target.value='';const img=await prepImage(f);if(img){AIT.pic=img;box.replaceWith(aiThemeBox());}};
+  box.append(h('label',{for:'ait-words'},'Describe the theme in a few words or a whole prompt'),w,
+    h('div',{class:'row chpic'},AIT.pic?h('img',{src:AIT.pic.dataUrl,alt:'The picture to base it on'}):null,h('label',{class:'btn',for:'ait-pic'},AIT.pic?'Another picture':'＋ Add a picture (optional)',pk),
+      AIT.pic?h('button',{type:'button',onclick:()=>{AIT.pic=null;box.replaceWith(aiThemeBox());}},'Remove picture'):null),
+    h('p',{class:'help'},'The AI writes every field of a new theme in the same detail as the examples. It’s added under My own and opened so you can change anything.'),
+    h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:makeTheme},'✨ Make the theme'),h('button',{type:'button',onclick:()=>{AIT.open=false;renderOpts();}},'Cancel')));
+  return box;}
+const arr=(d,n)=>({type:'array',items:{type:'string'},description:d+(n?` (${n})`:'')});
+const THEME_SCHEMA={type:'object',additionalProperties:false,
+  required:['name','photo','mood','place','at','lightShort','scene','light','palette','avoid','styles','items','accent','subColor','heads','subs','leak','finish'],properties:{
+  name:{type:'string',description:'A short name for the theme, two to four words, like "Blue hour city"'},
+  photo:{type:'string',description:'The kind of photography, in lower case, like "blue hour street photography"'},
+  mood:{type:'string',description:'Four or five mood words as one sentence, like "Cool, cinematic, atmospheric, and visually dynamic."'},
+  place:{type:'string',description:'The place in two to four words with "the", like "the city" or "the shoreline"'},
+  at:{type:'string',enum:['in','on','at','by','near'],description:'The small word that goes before the place'},
+  lightShort:{type:'string',description:'The main light near the character in a few words with "the", like "the city lights"'},
+  scene:arr('Detailed descriptions of the setting, one to two sentences each, all fitting the theme','3'),
+  light:arr('Detailed descriptions of the lighting and how it falls on the character, one to two sentences each','3'),
+  palette:arr('Color names for a harmonious palette','7 to 9'),
+  avoid:{type:'string',description:'One sentence of what outfits or colors to avoid'},
+  styles:arr('Fashion style names that fit, in lower case','4'),
+  items:arr('Specific clothes, fabrics and accessories, in lower case','8'),
+  accent:{type:'string',description:'The headline color, like "vivid electric blue"'},
+  subColor:{type:'string',description:'The second line\'s color, like "cool ivory or white"'},
+  heads:arr('Short punchy poster headlines in capitals, one to three words','5'),
+  subs:arr('Short poetic second lines that match the headlines; in Japanese unless the description asks for another language','3'),
+  leak:{type:'string',description:'The light leaks, like "natural cool blue light leaks"'},
+  finish:{type:'string',enum:Object.keys(FINISHES),description:'The film finish that suits it: '+Object.entries(FINISHES).map(([k,v])=>k+' = '+v.name).join(', ')}}};
+async function makeTheme(){const words=AIT.words.trim(),pic=AIT.pic;if(!words&&!pic){toast('Type a few words, or add a picture.');return;}
+  await aiRun('Making the theme…',async()=>{
+    const ex=JSON.stringify(THEMES.bluehour);
+    const j=await AI.ask({image:pic,schema:THEME_SCHEMA,prompt:`You design themes for an AI image prompt builder. Each theme sets the place, the light, the colors, the clothes and the poster words for a stylish editorial photo poster. Create one complete theme from the description${pic?' and the attached picture (take its setting, light, colors, styling and mood)':''}.
+${words?'Description: '+words+'\n':''}Write every field in the same rich, concrete style and detail as this example theme:
+${ex}
+Describe places, light and clothes only; if a picture has people, never name or identify them.`});
+    if(!j||!j.name)throw new Error('no theme came back. Try again');
+    const id='my-'+rndCode(6),clean=v=>Array.isArray(v)?v.map(x=>String(x).trim()).filter(Boolean):String(v==null?'':v).trim();
+    const t={};for(const k of Object.keys(THEME_SCHEMA.properties))t[k]=clean(j[k]);if(!FINISHES[t.finish])t.finish='35mm';if(!['in','on','at','by','near'].includes(t.at))t.at='in';
+    MY.themes[id]=t;saveMine();S.theme=id;S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
+    for(const k of secKeys()){const s=sec(k);if(!s.locked&&s.text==null)s.seed=newSeed();}
+    AIT.open=false;AIT.words='';AIT.pic=null;EDITING='theme';changed();toast(`“${t.name}” is ready. Change anything in the form, or roll the dice.`);
+    requestAnimationFrame(()=>{const f=document.querySelector('.mineform');if(f)f.scrollIntoView({block:'start',behavior:'smooth'});});});}
 function newMine(kind){const isT=kind==='theme',id='my-'+rndCode(6);
   if(isT){const t=T();MY.themes[id]=JSON.parse(JSON.stringify({...t,name:'My '+t.name.toLowerCase()}));S.theme=id;}
   else{const l=LY(),shape=ASPECTS[S.aspect]||'vertical';MY.layouts[id]={name:'My '+l.name.toLowerCase(),panels:l.panels.slice(),text:l.text({shape:'{shape}'}).replace(shape,'{shape}')};setLayout(id);}

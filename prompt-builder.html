@@ -607,6 +607,13 @@ const IDEAS={
  mood:{title:'MOOD & STORY',opts:['The quiet moment just after a goodbye: wistful, reflective and a little bittersweet.','The first evening of a long-awaited trip: excited, free and full of possibility.','A secret walk home after a night out: tired, happy and quietly euphoric.','An ordinary afternoon turned cinematic: calm, curious and gently romantic.']},
  keep:{title:'KEEP CONSISTENT',opts:['Keep the character\'s face, hairstyle, outfit and accessories exactly the same as in the reference image.','Match the reference image\'s character, colors and lighting closely, changing only the pose and the setting.','Keep the outfit identical to the reference, including every color, fabric, button and accessory.','Preserve the reference image\'s composition and color palette while making the character and clothing new.']},
 };
+/* ---------- the character, in detail: the dice pick one of each ---------- */
+const CHAR_SKIN=['Realistic skin with visible natural texture, fine pores and subtle imperfections, never airbrushed or plastic-looking.','Natural, healthy skin with a soft glow on the cheekbones and gentle, true-to-life texture.','Lightly textured skin with soft natural makeup, a hint of blush and naturally defined brows.','Fresh, dewy skin with a few freckles and a subtle natural flush, lit so its real texture shows.'];
+const CHAR_HAIR=['Hair with realistic individual strands and movement, fine flyaways catching the light, and natural volume at the roots.','Glossy, well-defined hair with visible strands and a few loose pieces falling across the face.','Soft, slightly tousled hair with natural texture and a believable, lived-in shape.','Hair with a natural part, soft waves and a few strands lifted by the air, never stiff or helmet-like.'];
+const CHAR_FACE=['Expressive, clear eyes with natural catchlights, a calm mouth and a quietly confident expression.','A thoughtful, slightly distant gaze and relaxed features, as if lost in a private thought.','A soft, natural half-smile and bright, engaged eyes that feel spontaneous rather than posed.','A cool, composed expression with direct eye contact and a hint of mischief at the corners of the mouth.'];
+const CHAR_BODY=['Natural posture and realistic body proportions, with relaxed shoulders and easy, unforced body language.','A graceful, grounded presence with believable proportions and hands placed naturally.','Effortless, cool body language with realistic proportions and a sense of quiet confidence.','Loose, candid body language, weight shifted to one side, with natural, realistic proportions.'];
+/* ---------- the setting, in detail ---------- */
+const SCENE_DEPTH=['Layered depth, with soft foreground elements slightly out of focus and a richly detailed background that feels lived-in.','Gentle atmospheric haze adds depth and separates the character from a background full of small, believable details.','Realistic reflections, textures and small environmental details make it feel like a real place caught in a real moment.','A clear sense of space and distance, with the background softly receding and light falling naturally across every surface.'];
 const AVOIDS=['Avoid distorted hands, extra fingers, warped faces, duplicated limbs and misspelled text.','No watermarks, logos, signatures or random gibberish text.','Avoid plastic-looking skin, over-smoothing and heavy AI artifacts.','Keep anatomy natural and proportions realistic.'];
 
 
@@ -639,14 +646,14 @@ const multi=()=>panels().length>1;
 const newSeed=()=>(Math.random()*2147483647)|0;
 /* every part of the prompt, in order */
 /* every part of the prompt: the built-in ones, then the ones you added, in the order you've put them */
-function natKeys(){return['intro','layout','character',...panels().map((_,i)=>'panel'+i),'fashion','type','finish','avoid',...(S.custom||[]).map(c=>'c-'+c.id)];}
+function natKeys(){return['intro','layout','character','scene',...panels().map((_,i)=>'panel'+i),'fashion','type','finish','avoid',...(S.custom||[]).map(c=>'c-'+c.id)];}
 function secKeys(){const nat=natKeys();if(!Array.isArray(S.order))return nat;const res=S.order.filter(k=>nat.includes(k));
   nat.forEach((k,i)=>{if(res.includes(k))return;let j=-1;for(let q=i-1;q>=0;q--){const at=res.indexOf(nat[q]);if(at>=0){j=at;break;}}res.splice(j+1,0,k);});return res;}
 const customOf=k=>(S.custom||[]).find(c=>'c-'+c.id===k);
 function sec(k){if(!S.secs[k])S.secs[k]={};const s=S.secs[k];if(s.on==null)s.on=true;if(s.seed==null)s.seed=newSeed();return s;}
 function shotOf(i){let k=S.shots[i];if(!SHOTS[k]){k=(SHOT_PLAN[S.layout]||[])[i]||SHOT_CYCLE[i%SHOT_CYCLE.length];S.shots[i]=k;}return k;}
 function titleOf(k){const nm=S.secs[k]&&S.secs[k].name;return nm&&nm.trim()?nm.trim():baseTitle(k);}
-function baseTitle(k){if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?IDEAS[c.idea].title:'NEW PART';}if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return multi()?'CHARACTER, LIGHTING & ATMOSPHERE':'CHARACTER, SETTING & LIGHT';
+function baseTitle(k){if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?IDEAS[c.idea].title:'NEW PART';}if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return'CHARACTER';if(k==='scene')return'SETTING, LIGHTING & ATMOSPHERE';
   if(k.startsWith('panel')){const i=+k.slice(5),s=sec(k);return`${panels()[i]||'PANEL'} — ${s.title||SHOTS[shotOf(i)].title}`;}
   return{fashion:'FASHION STYLING',type:'TYPOGRAPHY & GRAPHIC DESIGN',finish:'FILM TEXTURE & FINISH',avoid:'AVOID'}[k]||k;}
 const langOf=s=>/[぀-ヿ一-鿿]/.test(s)?'Japanese':/[가-힯]/.test(s)?'Korean':/[Ѐ-ӿ]/.test(s)?'Cyrillic':'';
@@ -657,7 +664,9 @@ function gen(k){const r=rnd(sec(k).seed),t=T(),n=panels().length;
   if(k==='intro')return`A ${pickOf(r,GENRES)} combining ${t.photo}, ${pickOf(r,DESIGNS)}, and ${pickOf(r,TYPEW)}. ${t.mood}`;
   if(k==='layout')return LY().text({shape:ASPECTS[S.aspect]||'vertical'})+` Aspect ratio ${S.aspect}.`;
   if(k==='character'){const who=n<2?'':(n===2?(S.layout==='cover'?'Both photographs':'Both panels'):n===3?'All three panels':n===4?'All four photographs':`All ${['five','six'][n-5]||n} panels`)+' must feature the exact same character with identical facial features, hairstyle, hair color, body proportions, outfit, accessories, and clothing details.';
-    const me=S.person.trim()?`The character is ${S.person.trim().replace(/\.$/,'')}.`:'';return[[who,me].filter(Boolean).join(' '),pickOf(r,t.scene)+' '+pickOf(r,t.light)].filter(Boolean).join('\n');}
+    const me=S.person.trim()?`The character is ${S.person.trim().replace(/\.$/,'')}.`:`Give the character a distinctive, natural look that fits the ${t.name.toLowerCase()} mood.`;
+    return[[who,me].filter(Boolean).join(' '),[pickOf(r,CHAR_SKIN),pickOf(r,CHAR_HAIR),pickOf(r,CHAR_FACE),pickOf(r,CHAR_BODY)].join(' ')].join('\n');}
+  if(k==='scene')return[pickOf(r,t.scene),pickOf(r,t.light),pickOf(r,SCENE_DEPTH)].filter(Boolean).join(' ');
   if(k.startsWith('panel')){const sh=SHOTS[shotOf(+k.slice(5))],same=multi()?'the exact same character':'the character';
     return sh.text.replace(/\{same\}/g,same).replace(/\{Same\}/g,cap(same)).replace(/\{at\}/g,t.at||'in').replace(/\{place\}/g,t.place).replace(/\{light\}/g,t.lightShort);}
   if(k==='fashion'){const st=someOf(r,t.styles,Math.min(4,t.styles.length)),it=someOf(r,t.items,6),pal=someOf(r,t.palette,Math.min(9,t.palette.length));
@@ -809,7 +818,7 @@ function renderSaved(){const f=$('savedF');f.innerHTML='';const list=savedList()
   f.append(h('div',{class:'irow'},nm,h('button',{type:'button',onclick:()=>{const a=savedList();a.unshift({id:rndCode(8),name:nm.value.trim()||T().name+' · '+new Date().toLocaleDateString(),at:Date.now(),S:JSON.parse(JSON.stringify(S)),text:promptText(),mine:{themes:MY.themes[S.theme]?{[S.theme]:MY.themes[S.theme]}:{},layouts:MY.layouts[S.layout]?{[S.layout]:MY.layouts[S.layout]}:{}}});if(setSaved(a)){renderSaved();toast('Kept. It’s in the list below.');}}},'Keep this prompt')));
   if(!list.length){f.append(h('p',{class:'help'},'Prompts you keep stay in this browser, with every setting, so you can carry on from them later.'));return;}
   const ul=h('div',{class:'slist'});list.forEach((it,i)=>ul.append(h('div',{class:'sitem'},h('div',{class:'sname'},h('b',{},it.name),h('span',{class:'help'},(it.text.match(/\S+/g)||[]).length+' words')),
-    h('button',{type:'button',onclick:()=>{const m=it.mine||{};let added=0;for(const kind of['themes','layouts'])for(const[k,v]of Object.entries(m[kind]||{}))if(!MY[kind][k]){MY[kind][k]=JSON.parse(JSON.stringify(v));added++;}if(added)saveMine();S={...DEF(),...JSON.parse(JSON.stringify(it.S))};if(!allThemes()[S.theme])S.theme='bluehour';if(!layoutOf(S.layout))setLayout('two');changed();toast('Opened “'+it.name+'”.'+(added?' Its own theme or layout is back in your lists.':''));}},'Open'),
+    h('button',{type:'button',onclick:()=>{const m=it.mine||{};let added=0;for(const kind of['themes','layouts'])for(const[k,v]of Object.entries(m[kind]||{}))if(!MY[kind][k]){MY[kind][k]=JSON.parse(JSON.stringify(v));added++;}if(added)saveMine();S=splitOld({...DEF(),...JSON.parse(JSON.stringify(it.S))});if(!allThemes()[S.theme])S.theme='bluehour';if(!layoutOf(S.layout))setLayout('two');changed();toast('Opened “'+it.name+'”.'+(added?' Its own theme or layout is back in your lists.':''));}},'Open'),
     h('button',{type:'button',onclick:()=>copyText(it.text)},'Copy'),
     h('button',{type:'button','aria-label':'Delete '+it.name,onclick:()=>{const a=savedList();a.splice(i,1);setSaved(a);renderSaved();}},'✕'))));
   f.append(ul);}
@@ -873,8 +882,8 @@ const RULES='Write rich, concrete, vivid prompt prose like the example: name col
 const PHOTO_SCHEMA={type:'object',additionalProperties:false,required:['intro','layout','character','scene','shot_title','shot','fashion','palette','typography','finish'],properties:{
   intro:{type:'string',description:'One or two sentences: the overall kind of image, its visual style and its mood'},
   layout:{type:'string',description:'The framing and composition of the whole image, including its shape'},
-  character:{type:'string',description:'The person or people: visible appearance, hair, build, expression. Empty if there is nobody'},
-  scene:{type:'string',description:'The setting, lighting and atmosphere in detail'},
+  character:{type:'string',description:'The person or people in detail: visible appearance, hair and its texture, skin, build, expression and body language. Empty if there is nobody'},
+  scene:{type:'string',description:'The setting in detail (place, surfaces, background details), then the lighting (direction, color, quality) and the atmosphere (haze, depth, weather)'},
   shot_title:{type:'string',description:'Two to four words in capitals naming the main shot, like EDITORIAL PORTRAIT'},
   shot:{type:'string',description:'The pose, camera angle, lens feel, focus and what is in frame'},
   fashion:{type:'string',description:'The outfit in great detail: every garment, fabric, fit, layer, accessory and shoes'},
@@ -889,10 +898,10 @@ async function fromPhoto(){if(!PHOTO){toast('Choose a photo first.');return;}con
   await aiRun('Reading the photo…',async()=>{
     const j=await AI.ask({image:PHOTO,schema:PHOTO_SCHEMA,prompt:`You write long, detailed prompts for AI image generators. Study the attached picture and write prompt sections that would make an image generator create something very similar.\n${MODES[mode]}\n${RULES}\nExample of the style and level of detail:\n${STYLE_EXAMPLE}`});
     const put=(k,t)=>{if(!t||!String(t).trim())return;const s=sec(k);if(s.locked)return;s.text=String(t).trim();s.on=true;};
-    if(mode==='all'){setLayout('single');put('intro',j.intro);put('layout',j.layout);put('character',[j.character,j.scene].filter(Boolean).join('\n'));put('panel0',j.shot);if(j.shot_title)sec('panel0').title=String(j.shot_title).toUpperCase().slice(0,40);
+    if(mode==='all'){setLayout('single');put('intro',j.intro);put('layout',j.layout);put('character',j.character);put('scene',j.scene);put('panel0',j.shot);if(j.shot_title)sec('panel0').title=String(j.shot_title).toUpperCase().slice(0,40);
       put('fashion',[j.fashion,j.palette].filter(Boolean).join('\n'));put('type',j.typography);put('finish',j.finish);}
     else if(mode==='outfit')put('fashion',[j.fashion,j.palette].filter(Boolean).join('\n'));
-    else{put('intro',j.intro);put('character',[gen('character').split('\n')[0]&&multi()?gen('character').split('\n')[0]:'',j.scene].filter(Boolean).join('\n'));put('finish',j.finish);}
+    else{put('intro',j.intro);put('scene',j.scene);put('finish',j.finish);}
     changed();toast(mode==='outfit'?'The outfit is in Fashion styling. Roll or edit anything else.':'Done. The parts it wrote are marked, and you can roll or edit any of them.');});}
 async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock it first.');return;}if(!cur.trim()&&!(titleOf(k)&&titleOf(k)!=='NEW PART')){toast('Give the part a name first, so the AI knows what to write.');return;}
   await aiRun((cur.trim()?'Adding detail to ':'Writing ')+titleOf(k).toLowerCase()+'…',async()=>{
@@ -902,7 +911,7 @@ async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock
 
 /* ---------- change a part, or the whole prompt, around your own words and/or a picture (AI) ---------- */
 const CH={open:new Set(),words:{},pic:{}};
-const CH_HINT={intro:'e.g. more playful and colorful, like a summer zine',layout:'e.g. make it a square poster with three photos in a row',character:'e.g. move it all to a snowy mountain village at dawn',
+const CH_HINT={intro:'e.g. more playful and colorful, like a summer zine',layout:'e.g. make it a square poster with three photos in a row',character:'e.g. she has short silver hair and a nose ring',scene:'e.g. move it all to a snowy mountain village at dawn',
   fashion:'e.g. make it all red leather with gold jewelry',type:'e.g. the headline says MIDNIGHT in chrome letters',finish:'e.g. make it look like an old Polaroid',avoid:'e.g. also avoid sunglasses and hats',
   __all:'e.g. turn it into a rainy autumn version, but keep the layout'};
 const chHint=k=>CH_HINT[k]||(k.startsWith('panel')?'e.g. she’s sitting on a bench, laughing':'e.g. say what should change');
@@ -973,7 +982,12 @@ const KEY='pb-state';let saveT=0,restored=false;
 function writeState(){if(!restored)return Promise.resolve();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}return Promise.resolve();}
 function save(){clearTimeout(saveT);saveT=setTimeout(writeState,400);PTUNDO.note();}
 function flushAutosave(){clearTimeout(saveT);return writeState();}
-function restore(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&typeof o==='object')S={...DEF(),...o,secs:o.secs||{}};}catch(e){}restored=true;}
+/* before the split, the character part also held the setting and light: written or locked text is divided in two, the last paragraph becoming the setting */
+function splitOld(st){const c=st&&st.secs&&st.secs.character;if(!c||st.secs.scene)return st;
+  if(c.text!=null){const parts=String(c.text).split('\n').filter(x=>x.trim());st.secs.scene={on:c.on,locked:c.locked,text:parts.length?parts.pop():''};c.text=parts.length?parts.join('\n'):null;if(c.text==null)c.locked=false;}
+  if(Array.isArray(st.order)&&!st.order.includes('scene')){const i=st.order.indexOf('character');st.order.splice(i<0?st.order.length:i+1,0,'scene');}
+  return st;}
+function restore(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&typeof o==='object')S=splitOld({...DEF(),...o,secs:o.secs||{}});}catch(e){}restored=true;}
 
 /* ================= passing files between tools, and from your gallery's Share menu (installed app only) ================= */
 /* pt-handoff:start. Shared: passing files between tools, and from the Share menu. Edit dev/shared/pt-handoff.js, then run `python3 dev/build.py stamp`. */

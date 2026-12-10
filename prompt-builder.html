@@ -671,7 +671,7 @@ async function saveFile(blob,filename){
 
 /* ---------- what you've chosen ---------- */
 const DEF=()=>({v:2,theme:'bluehour',kind:'photo',layout:'single',aspect:'4:5',letter:'none',length:'medium',format:'sections',person:'',head:'ELECTRIC BLUE',headAuto:true,sub:'夜のはじまり',subAuto:true,
-  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,keepKind:false,custom:[],order:null,shots:['portrait'],secs:{avoid:{on:false}},photoMode:'all'});
+  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,keepKind:false,multi:false,custom:[],order:null,shots:['portrait'],secs:{avoid:{on:false}},photoMode:'all'});
 let S=DEF();
 /* ---------- your own themes and layouts: kept in this browser for every prompt, next to the built-in examples ---------- */
 const MYKEY='pb-mine';let MY={themes:{},layouts:{}};
@@ -744,10 +744,13 @@ function rollSec(k){const s=sec(k);if(s.locked)return;if(k.startsWith('c-')){con
   if(k==='finish'){S.finish=pickOf(Math.random,Object.keys(FINISHES));S.finishAuto=false;}}
 function themeWords(){const t=T();if(S.headAuto&&t.heads&&t.heads.length)S.head=pickOf(Math.random,t.heads);if(S.subAuto&&t.subs&&t.subs.length)S.sub=pickOf(Math.random,t.subs);if(S.finishAuto&&FINISHES[t.finish])S.finish=t.finish;}
 const wpick=(o)=>{const r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);let a=0;for(const[k,v]of Object.entries(o)){a+=v;if(r<a)return k;}return Object.keys(o)[0];};
-function layoutsFor(kind){const K=KINDS[kind]||KINDS.photo,mine=['poster','series','collage'].includes(kind)?Object.keys(MY.layouts):[];return[...K.layouts,...mine];}
+function layoutsFor(kind){const K=KINDS[kind]||KINDS.photo;if(!S.multi)return['single'];const mine=['poster','series','collage'].includes(kind)?Object.keys(MY.layouts):[];return[...K.layouts,...mine];}
+/* the kinds of image on offer: without several pictures, only those that work as one picture */
+const kindsNow=()=>Object.keys(KINDS).filter(k=>S.multi||KINDS[k].layouts.includes('single'));
+function setMulti(on){S.multi=on;if(!on){if(!kindsNow().includes(S.kind))setKind('photo');else if(S.layout!=='single')setLayout('single');}changed();toast(on?'Several pictures are on: layouts, photo series and collages can come up.':'One picture only: every prompt is a single image.');}
 function setKind(kind,quiet){S.kind=kind;const K=KINDS[kind];if(!layoutsFor(kind).includes(S.layout))setLayout(K.layouts[0]);if(!quiet){S.letter=K.letter;if(!K.aspects.includes(S.aspect))S.aspect=K.aspects[0];}}
 function newComposition(){const R=Math.random;PTUNDO.commit();if(!S.keepTheme)S.theme=pickOf(R,Object.keys(allThemes()));
-  if(!S.keepKind)S.kind=wpick({photo:30,still:14,poster:22,cover:8,series:14,collage:8});const K=KINDS[S.kind];
+  const kw={photo:30,still:14,poster:22,cover:8,series:14,collage:8};if(!S.keepKind||!kindsNow().includes(S.kind))S.kind=wpick(Object.fromEntries(kindsNow().map(k=>[k,kw[k]||10])));const K=KINDS[S.kind];
   const lays=layoutsFor(S.kind);setLayout(lays.length>1&&R()<.85?pickOf(R,K.layouts.filter(l=>l!=='single').concat(K.layouts.includes('single')?['single','single']:[]))||K.layouts[0]:pickOf(R,lays));
   S.letter={photo:R()<.12?'captions':'none',still:'none',poster:wpick({head:45,headsub:35,captions:20}),cover:'headsub',series:R()<.3?'captions':'none',collage:R()<.7?'captions':'head'}[S.kind];
   S.aspect=pickOf(R,K.aspects);S.type=pickOf(R,Object.keys(TYPE_STYLES));S.finish=R()<.6?(FINISHES[T().finish]?T().finish:'35mm'):pickOf(R,Object.keys(FINISHES));S.finishAuto=false;
@@ -802,8 +805,9 @@ function renderOpts(){const b=$('basicsF');b.innerHTML='';const K=KINDS[S.kind]|
   const chk=(id,label,val,on)=>h('label',{class:'chk'},(()=>{const c=h('input',{type:'checkbox',id});c.checked=val;c.onchange=()=>on(c.checked);return c;})(),' '+label);
   b.append(h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:newComposition},'🎲 New composition'),h('button',{type:'button',onclick:composeAI},'✨ Compose with AI')),
     h('div',{class:'row'},chk('o-keep','Keep the theme',S.keepTheme,v=>{S.keepTheme=v;save();}),chk('o-keepk','Keep the kind of image',S.keepKind,v=>{S.keepKind=v;save();})),
-    h('p',{class:'help'},'🎲 New composition picks a different kind of image, layout, shots, camera, lettering and look. ✨ Compose with AI writes an original one for the theme. Locked parts never change.'),
-    segF('o-kind','Kind of image',Object.entries(KINDS).map(([k,v])=>[k,v.name]),S.kind,v=>{setKind(v);changed();}),
+    h('div',{class:'row'},chk('o-multi','Several pictures and special layouts',S.multi,setMulti)),
+    h('p',{class:'help'},(S.multi?'🎲 New composition picks a different kind of image, layout, shots, camera, lettering and look.':'🎲 New composition picks a different kind of image, shot, camera, lettering and look, always as one picture. Tick Several pictures for split panels, photo series and collages.')+' ✨ Compose with AI writes an original one for the theme. Locked parts never change.'),
+    segF('o-kind','Kind of image',kindsNow().map(k=>[k,KINDS[k].name]),S.kind,v=>{setKind(v);changed();}),
     h('div',{class:'field'},h('label',{for:'o-theme'},'Theme'),h('div',{class:'irow'},groupSel('o-theme',THEMES,MY.themes,S.theme,v=>{S.theme=v;themeWords();changed();}),
       h('button',{type:'button',class:'ib',title:'Another theme','aria-label':'Another theme',onclick:()=>{S.theme=pickOf(Math.random,Object.keys(allThemes()).filter(k=>k!==S.theme));themeWords();changed();}},'🎲'))),
     mineRow('theme'));
@@ -1118,7 +1122,7 @@ function save(){clearTimeout(saveT);saveT=setTimeout(writeState,400);PTUNDO.note
 function flushAutosave(){clearTimeout(saveT);return writeState();}
 /* before the split, the character part also held the setting and light: written or locked text is divided in two, the last paragraph becoming the setting */
 /* before Kind of image, everything was a poster: older work keeps its layout and lettering */
-function fromV1(st){if(st&&!st.kind){st.kind=st.layout==='cover'?'cover':st.layout==='single'?'photo':'poster';st.letter=(st.head||'').trim()?((st.sub||'').trim()?'headsub':'head'):'captions';st.length=st.length||'long';if(st.kind==='photo')st.letter='none';}return st;}
+function fromV1(st){if(st&&!st.kind){st.kind=st.layout==='cover'?'cover':st.layout==='single'?'photo':'poster';st.letter=(st.head||'').trim()?((st.sub||'').trim()?'headsub':'head'):'captions';st.length=st.length||'long';if(st.kind==='photo')st.letter='none';}if(st&&st.multi===undefined)st.multi=!!st.layout&&st.layout!=='single';return st;}
 function splitOld(st){const c=st&&st.secs&&st.secs.character;if(!c||st.secs.scene)return st;
   if(c.text!=null){const parts=String(c.text).split('\n').filter(x=>x.trim());st.secs.scene={on:c.on,locked:c.locked,text:parts.length?parts.pop():''};c.text=parts.length?parts.join('\n'):null;if(c.text==null)c.locked=false;}
   if(Array.isArray(st.order)&&!st.order.includes('scene')){const i=st.order.indexOf('character');st.order.splice(i<0?st.order.length:i+1,0,'scene');}

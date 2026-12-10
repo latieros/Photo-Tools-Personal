@@ -222,6 +222,10 @@ textarea{resize:vertical;line-height:1.5}
 .sec input.stitle:hover{border-color:var(--line)}
 .sec input.stitle:focus{border-color:var(--accent);background:var(--bg);color:var(--ink)}
 .sec.mine{border-style:dashed}
+.minebox{display:flex;flex-direction:column;gap:10px;margin-top:-4px}
+.mineform{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px dashed var(--accent);border-radius:10px;background:var(--soft)}
+.mineform .irow{align-items:flex-end}
+.mineform .irow>.field:first-child{flex:1}
 .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 2px}
 .addrow select{width:auto}
 .addrow .help{flex-basis:100%}
@@ -403,7 +407,7 @@ async function cleanJpeg(blob){try{const b=new Uint8Array(await blob.arrayBuffer
 
 /* ================= Prompt Builder: long, detailed prompts for AI images, built in sections you can re-roll or edit ================= */
 const rnd=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
-const pickOf=(r,a)=>a[Math.floor(r()*a.length)%a.length];
+const pickOf=(r,a)=>a&&a.length?a[Math.floor(r()*a.length)%a.length]:'';
 const someOf=(r,a,n)=>{const c=a.slice(),o=[];while(c.length&&o.length<n)o.push(c.splice(Math.floor(r()*c.length),1)[0]);return o;};
 const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+', and '+a[a.length-1];
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
@@ -615,7 +619,17 @@ async function saveFile(blob,filename){
 const DEF=()=>({v:1,theme:'bluehour',layout:'two',aspect:'4:5',format:'sections',person:'',head:'ELECTRIC BLUE',headAuto:true,sub:'夜のはじまり',subAuto:true,
   type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,custom:[],order:null,shots:SHOT_PLAN.two.slice(),secs:{avoid:{on:false}},photoMode:'all'});
 let S=DEF();
-const T=()=>THEMES[S.theme]||THEMES.bluehour,LY=()=>LAYOUTS[S.layout]||LAYOUTS.two,panels=()=>LY().panels;
+/* ---------- your own themes and layouts: kept in this browser for every prompt, next to the built-in examples ---------- */
+const MYKEY='pb-mine';let MY={themes:{},layouts:{}};
+try{const o=JSON.parse(localStorage.getItem(MYKEY)||'null');if(o&&typeof o==='object')MY={themes:o.themes||{},layouts:o.layouts||{}};}catch(e){}
+function saveMine(){try{localStorage.setItem(MYKEY,JSON.stringify(MY));}catch(e){toast('There’s no room left to keep more here.');}}
+const allThemes=()=>({...THEMES,...MY.themes});
+/* a layout you made: its words, with {shape} standing for vertical, square and so on */
+const layoutOf=k=>{if(LAYOUTS[k])return LAYOUTS[k];const m=MY.layouts[k];if(!m)return null;
+  return{name:m.name,panels:(m.panels&&m.panels.length?m.panels:['MAIN IMAGE']),text:o=>String(m.text||'').replace(/\{shape\}/g,o.shape)};};
+const allLayouts=()=>{const o={...LAYOUTS};for(const k of Object.keys(MY.layouts))o[k]=layoutOf(k);return o;};
+const T=()=>allThemes()[S.theme]||THEMES.bluehour,LY=()=>layoutOf(S.layout)||LAYOUTS.two,panels=()=>LY().panels;
+const SHOT_CYCLE=['portrait','motion','detail','full','back','flash'];
 const multi=()=>panels().length>1;
 const newSeed=()=>(Math.random()*2147483647)|0;
 /* every part of the prompt, in order */
@@ -625,7 +639,7 @@ function secKeys(){const nat=natKeys();if(!Array.isArray(S.order))return nat;con
   nat.forEach((k,i)=>{if(res.includes(k))return;let j=-1;for(let q=i-1;q>=0;q--){const at=res.indexOf(nat[q]);if(at>=0){j=at;break;}}res.splice(j+1,0,k);});return res;}
 const customOf=k=>(S.custom||[]).find(c=>'c-'+c.id===k);
 function sec(k){if(!S.secs[k])S.secs[k]={};const s=S.secs[k];if(s.on==null)s.on=true;if(s.seed==null)s.seed=newSeed();return s;}
-function shotOf(i){let k=S.shots[i];if(!SHOTS[k]){k=(SHOT_PLAN[S.layout]||[])[i]||'portrait';S.shots[i]=k;}return k;}
+function shotOf(i){let k=S.shots[i];if(!SHOTS[k]){k=(SHOT_PLAN[S.layout]||[])[i]||SHOT_CYCLE[i%SHOT_CYCLE.length];S.shots[i]=k;}return k;}
 function titleOf(k){const nm=S.secs[k]&&S.secs[k].name;return nm&&nm.trim()?nm.trim():baseTitle(k);}
 function baseTitle(k){if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?IDEAS[c.idea].title:'NEW PART';}if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return multi()?'CHARACTER, LIGHTING & ATMOSPHERE':'CHARACTER, SETTING & LIGHT';
   if(k.startsWith('panel')){const i=+k.slice(5),s=sec(k);return`${panels()[i]||'PANEL'} — ${s.title||SHOTS[shotOf(i)].title}`;}
@@ -637,7 +651,7 @@ function gen(k){const r=rnd(sec(k).seed),t=T(),n=panels().length;
   if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?pickOf(r,IDEAS[c.idea].opts):'';}
   if(k==='intro')return`A ${pickOf(r,GENRES)} combining ${t.photo}, ${pickOf(r,DESIGNS)}, and ${pickOf(r,TYPEW)}. ${t.mood}`;
   if(k==='layout')return LY().text({shape:ASPECTS[S.aspect]||'vertical'})+` Aspect ratio ${S.aspect}.`;
-  if(k==='character'){const who=n<2?'':(n===2?(S.layout==='cover'?'Both photographs':'Both panels'):n===3?'All three panels':'All four photographs')+' must feature the exact same character with identical facial features, hairstyle, hair color, body proportions, outfit, accessories, and clothing details.';
+  if(k==='character'){const who=n<2?'':(n===2?(S.layout==='cover'?'Both photographs':'Both panels'):n===3?'All three panels':n===4?'All four photographs':`All ${['five','six'][n-5]||n} panels`)+' must feature the exact same character with identical facial features, hairstyle, hair color, body proportions, outfit, accessories, and clothing details.';
     const me=S.person.trim()?`The character is ${S.person.trim().replace(/\.$/,'')}.`:'';return[[who,me].filter(Boolean).join(' '),pickOf(r,t.scene)+' '+pickOf(r,t.light)].filter(Boolean).join('\n');}
   if(k.startsWith('panel')){const sh=SHOTS[shotOf(+k.slice(5))],same=multi()?'the exact same character':'the character';
     return sh.text.replace(/\{same\}/g,same).replace(/\{Same\}/g,cap(same)).replace(/\{at\}/g,t.at||'in').replace(/\{place\}/g,t.place).replace(/\{light\}/g,t.lightShort);}
@@ -668,10 +682,10 @@ function rollSec(k){const s=sec(k);if(s.locked)return;if(k.startsWith('c-')){con
   if(k.startsWith('panel')){const i=+k.slice(5),used=S.shots.filter((_,j)=>j!==i),pool=Object.keys(SHOTS).filter(x=>!used.includes(x));S.shots[i]=pickOf(Math.random,pool);}
   if(k==='type'){S.type=pickOf(Math.random,Object.keys(TYPE_STYLES));}
   if(k==='finish'){S.finish=pickOf(Math.random,Object.keys(FINISHES));S.finishAuto=false;}}
-function themeWords(){const t=T();if(S.headAuto)S.head=pickOf(Math.random,t.heads);if(S.subAuto)S.sub=pickOf(Math.random,t.subs);if(S.finishAuto)S.finish=t.finish;}
-function rollAll(){if(!S.keepTheme)S.theme=pickOf(Math.random,Object.keys(THEMES));S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
+function themeWords(){const t=T();if(S.headAuto&&t.heads&&t.heads.length)S.head=pickOf(Math.random,t.heads);if(S.subAuto&&t.subs&&t.subs.length)S.sub=pickOf(Math.random,t.subs);if(S.finishAuto&&FINISHES[t.finish])S.finish=t.finish;}
+function rollAll(){if(!S.keepTheme)S.theme=pickOf(Math.random,Object.keys(allThemes()));S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
   secKeys().forEach(rollSec);changed();toast('A fresh mix. Lock any part you like before rolling again.');}
-function setLayout(l){S.layout=l;S.shots=(SHOT_PLAN[l]||['portrait']).slice();S.textOn=0;for(const k of Object.keys(S.secs))if(k.startsWith('panel')&&!S.secs[k].locked)delete S.secs[k];}
+function setLayout(l){S.layout=l;S.shots=(SHOT_PLAN[l]||(layoutOf(l)||LAYOUTS.two).panels.map((_,i)=>SHOT_CYCLE[i%SHOT_CYCLE.length])).slice();S.textOn=0;for(const k of Object.keys(S.secs))if(k.startsWith('panel')&&!S.secs[k].locked)delete S.secs[k];}
 
 /* ---------- the sections on the page ---------- */
 function autosize(ta){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,900)+'px';}
@@ -715,10 +729,12 @@ function renderOpts(){const b=$('basicsF');b.innerHTML='';
   b.append(h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:rollAll},'🎲 Randomize everything')),
     h('label',{class:'chk'},(()=>{const c=h('input',{type:'checkbox',id:'o-keep'});c.checked=S.keepTheme;c.onchange=()=>{S.keepTheme=c.checked;save();};return c;})(),' Keep the theme when randomizing'),
     h('p',{class:'help'},'Locked parts never change. Every part has its own dice, and you can type straight into it.'),
-    h('div',{class:'field'},h('label',{for:'o-theme'},'Theme'),h('div',{class:'irow'},(()=>{const s=h('select',{id:'o-theme'});Object.entries(THEMES).forEach(([k,t])=>s.append(h('option',{value:k},t.name)));s.value=S.theme;
-      s.onchange=()=>{S.theme=s.value;themeWords();changed();};return s;})(),h('button',{type:'button',class:'ib',title:'Another theme','aria-label':'Another theme',onclick:()=>{S.theme=pickOf(Math.random,Object.keys(THEMES).filter(k=>k!==S.theme));themeWords();changed();}},'🎲'))),
+    h('div',{class:'field'},h('label',{for:'o-theme'},'Theme'),h('div',{class:'irow'},groupSel('o-theme',THEMES,MY.themes,S.theme,v=>{S.theme=v;themeWords();changed();}),
+      h('button',{type:'button',class:'ib',title:'Another theme','aria-label':'Another theme',onclick:()=>{S.theme=pickOf(Math.random,Object.keys(allThemes()).filter(k=>k!==S.theme));themeWords();changed();}},'🎲'))),
+    mineRow('theme'),
     h('p',{class:'help'},'The theme sets the place, the light, the colors, the clothes and the words for any part you haven’t written or locked.'),
-    selF('o-layout','Layout',Object.entries(LAYOUTS).map(([k,l])=>[k,l.name]),S.layout,v=>{setLayout(v);changed();}),
+    h('div',{class:'field'},h('label',{for:'o-layout'},'Layout'),groupSel('o-layout',LAYOUTS,MY.layouts,S.layout,v=>{setLayout(v);changed();})),
+    mineRow('layout'),
     segF('o-aspect','Shape',Object.keys(ASPECTS).map(a=>[a,a]),S.aspect,v=>{S.aspect=v;changed();}),
     txtF('o-person','The character (optional)',S.person,v=>{S.person=v;outNowSoon();},()=>{S.person=pickOf(Math.random,PEOPLE);changed();},'Leave empty to let the AI decide'),
     txtF('o-head','Headline',S.head,v=>{S.head=v;S.headAuto=false;outNowSoon();},()=>{S.head=pickOf(Math.random,T().heads);S.headAuto=true;changed();},'Leave empty for none'),
@@ -729,6 +745,55 @@ function renderOpts(){const b=$('basicsF');b.innerHTML='';
     segF('o-format','Write it as',[['sections','Sections with headings'],['paragraph','One paragraph'],['mj','Paragraph + --ar']],S.format,v=>{S.format=v;changed();}),
     h('p',{class:'help'},S.format==='sections'?'Like your example: a short overview, then each part under its own heading.':S.format==='mj'?'One paragraph with the shape added as --ar at the end, for Midjourney.':'Everything in one long paragraph, for generators that ignore headings.'));
   renderSaved();}
+/* a dropdown with the built-in examples first and your own under "My own" */
+function groupSel(id,base,mine,val,on){const s=h('select',{id});Object.entries(base).forEach(([k,v])=>s.append(h('option',{value:k},v.name)));
+  const mk=Object.keys(mine);if(mk.length){const g=h('optgroup',{label:'My own'});mk.forEach(k=>g.append(h('option',{value:k},mine[k].name||'Untitled')));s.append(g);}
+  s.value=val;s.onchange=()=>on(s.value);return s;}
+let EDITING=null;
+/* the buttons under a dropdown: make your own from the one shown, and change or delete one of yours */
+function mineRow(kind){const isT=kind==='theme',key=isT?S.theme:S.layout,lib=isT?MY.themes:MY.layouts,mine=!!lib[key],box=h('div',{class:'minebox'});
+  box.append(h('div',{class:'row'},h('button',{type:'button',onclick:()=>newMine(kind)},isT?'＋ My own theme':'＋ My own layout'),
+    mine?h('button',{type:'button','aria-expanded':String(EDITING===kind),onclick:()=>{EDITING=EDITING===kind?null:kind;renderOpts();}},EDITING===kind?'Done':'Change it'):null,
+    mine?h('button',{type:'button',onclick:()=>{const nm=lib[key].name;delete lib[key];saveMine();EDITING=null;if(isT){S.theme='bluehour';themeWords();}else setLayout('two');changed();toast(`“${nm}” deleted.`);}},'Delete it'):null));
+  if(mine&&EDITING===kind)box.append(isT?themeForm(lib[key]):layoutForm(lib[key]));
+  return box;}
+function newMine(kind){const isT=kind==='theme',id='my-'+rndCode(6);
+  if(isT){const t=T();MY.themes[id]=JSON.parse(JSON.stringify({...t,name:'My '+t.name.toLowerCase()}));S.theme=id;}
+  else{const l=LY(),shape=ASPECTS[S.aspect]||'vertical';MY.layouts[id]={name:'My '+l.name.toLowerCase(),panels:l.panels.slice(),text:l.text({shape:'{shape}'}).replace(shape,'{shape}')};setLayout(id);}
+  saveMine();EDITING=kind;changed();toast(isT?'A copy of the theme to change as you like. It stays in the list under My own.':'A copy of the layout to change as you like. It stays in the list under My own.');
+  requestAnimationFrame(()=>{const f=document.querySelector('.mineform input');if(f){f.focus();f.select();}});}
+/* changes to your own entries go straight into the prompt; the form stays put while you type */
+function mineChanged(){saveMine();renderSecs();outNow();save();const o=document.querySelector(EDITING==='theme'?'#o-theme':'#o-layout');if(o){const opt=o.selectedOptions[0];const d=(EDITING==='theme'?MY.themes:MY.layouts)[o.value];if(opt&&d)opt.textContent=d.name||'Untitled';}}
+const lines=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean),commas=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+function mField(label,val,on,o){o=o||{};const id='m-'+rndCode(5),el=o.area?h('textarea',{id,rows:o.rows||3,placeholder:o.ph||''}):h('input',{type:'text',id,placeholder:o.ph||'',autocomplete:'off'});
+  el.value=val==null?'':val;el.oninput=()=>{on(el.value);mineChanged();};return h('div',{class:'field'},h('label',{for:id},label),el,o.help?h('p',{class:'help'},o.help):null);}
+function themeForm(d){const f=h('div',{class:'mineform'});
+  f.append(mField('Name',d.name,v=>d.name=v),
+    mField('Kind of photography',d.photo,v=>d.photo=v,{ph:'blue hour street photography'}),
+    mField('Mood',d.mood,v=>d.mood=v,{ph:'Cool, cinematic, atmospheric.'}),
+    h('div',{class:'irow'},mField('Place, short',d.place,v=>d.place=v,{ph:'the city'}),(()=>{const s=h('select',{'aria-label':'Small word before the place'});['in','on','at','by','near'].forEach(w=>s.append(h('option',{value:w},w)));s.value=d.at||'in';s.onchange=()=>{d.at=s.value;mineChanged();};return h('div',{class:'field',style:'flex:none'},h('label',{},'Word before it'),s);})()),
+    mField('The light near the character, short',d.lightShort,v=>d.lightShort=v,{ph:'the city lights'}),
+    mField('Settings (one per line; the dice pick one)',(d.scene||[]).join('\n'),v=>d.scene=lines(v),{area:true,rows:4}),
+    mField('Lighting (one per line)',(d.light||[]).join('\n'),v=>d.light=lines(v),{area:true,rows:4}),
+    mField('Colors (with commas)',(d.palette||[]).join(', '),v=>d.palette=commas(v)),
+    mField('What to avoid',d.avoid,v=>d.avoid=v,{ph:'Avoid overly warm outfits.'}),
+    mField('Fashion styles (with commas)',(d.styles||[]).join(', '),v=>d.styles=commas(v)),
+    mField('Clothes and accessories (with commas)',(d.items||[]).join(', '),v=>d.items=commas(v)),
+    mField('Headline color',d.accent,v=>d.accent=v,{ph:'vivid electric blue'}),
+    mField('Second line color',d.subColor,v=>d.subColor=v,{ph:'cool ivory or white'}),
+    mField('Headlines (one per line)',(d.heads||[]).join('\n'),v=>d.heads=lines(v),{area:true}),
+    mField('Second lines (one per line, any language)',(d.subs||[]).join('\n'),v=>d.subs=lines(v),{area:true}),
+    mField('Light leaks',d.leak,v=>d.leak=v,{ph:'natural cool blue light leaks'}),
+    (()=>{const s=h('select',{id:'m-fin'});Object.entries(FINISHES).forEach(([k,v])=>s.append(h('option',{value:k},v.name)));s.value=FINISHES[d.finish]?d.finish:'35mm';s.onchange=()=>{d.finish=s.value;if(S.finishAuto)S.finish=s.value;mineChanged();renderOpts();};return h('div',{class:'field'},h('label',{for:'m-fin'},'Film and finish it starts with'),s);})(),
+    h('p',{class:'help'},'Changes show in the prompt as you type. Parts you’ve written or locked stay as they are.'));
+  return f;}
+function layoutForm(d){const f=h('div',{class:'mineform'});
+  f.append(mField('Name',d.name,v=>d.name=v),
+    mField('How it’s laid out',d.text,v=>d.text=v,{area:true,rows:4,help:'Write {shape} where the shape goes (vertical, square…), or leave it out.'}),
+    mField('Panels (one name per line, up to 6)',(d.panels||[]).join('\n'),v=>{d.panels=lines(v).slice(0,6).map(x=>x.toUpperCase());if(!d.panels.length)d.panels=['MAIN IMAGE'];
+        S.shots=d.panels.map((_,i)=>S.shots[i]||SHOT_CYCLE[i%SHOT_CYCLE.length]);S.textOn=Math.min(S.textOn|0,d.panels.length-1);},{area:true,rows:4,help:'Each panel gets its own part with a shot you can pick, like LEFT PANEL and RIGHT PANEL.'}));
+  f.querySelectorAll('textarea')[1].addEventListener('change',()=>{renderOpts();});
+  return f;}
 let ost=0;const outNowSoon=()=>{clearTimeout(ost);ost=setTimeout(()=>{renderSecs();outNow();save();},250);};
 
 /* ---------- saving your prompts ---------- */
@@ -736,10 +801,10 @@ const SKEY='pb-saved';
 const savedList=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]');}catch(e){return[];}};
 const setSaved=a=>{try{localStorage.setItem(SKEY,JSON.stringify(a.slice(0,200)));return true;}catch(e){toast('There’s no room left to keep more prompts here.');return false;}};
 function renderSaved(){const f=$('savedF');f.innerHTML='';const list=savedList(),nm=h('input',{type:'text',id:'o-sname',placeholder:'Name it (optional)',autocomplete:'off'});
-  f.append(h('div',{class:'irow'},nm,h('button',{type:'button',onclick:()=>{const a=savedList();a.unshift({id:rndCode(8),name:nm.value.trim()||T().name+' · '+new Date().toLocaleDateString(),at:Date.now(),S:JSON.parse(JSON.stringify(S)),text:promptText()});if(setSaved(a)){renderSaved();toast('Kept. It’s in the list below.');}}},'Keep this prompt')));
+  f.append(h('div',{class:'irow'},nm,h('button',{type:'button',onclick:()=>{const a=savedList();a.unshift({id:rndCode(8),name:nm.value.trim()||T().name+' · '+new Date().toLocaleDateString(),at:Date.now(),S:JSON.parse(JSON.stringify(S)),text:promptText(),mine:{themes:MY.themes[S.theme]?{[S.theme]:MY.themes[S.theme]}:{},layouts:MY.layouts[S.layout]?{[S.layout]:MY.layouts[S.layout]}:{}}});if(setSaved(a)){renderSaved();toast('Kept. It’s in the list below.');}}},'Keep this prompt')));
   if(!list.length){f.append(h('p',{class:'help'},'Prompts you keep stay in this browser, with every setting, so you can carry on from them later.'));return;}
   const ul=h('div',{class:'slist'});list.forEach((it,i)=>ul.append(h('div',{class:'sitem'},h('div',{class:'sname'},h('b',{},it.name),h('span',{class:'help'},(it.text.match(/\S+/g)||[]).length+' words')),
-    h('button',{type:'button',onclick:()=>{S={...DEF(),...JSON.parse(JSON.stringify(it.S))};changed();toast('Opened “'+it.name+'”.');}},'Open'),
+    h('button',{type:'button',onclick:()=>{const m=it.mine||{};let added=0;for(const kind of['themes','layouts'])for(const[k,v]of Object.entries(m[kind]||{}))if(!MY[kind][k]){MY[kind][k]=JSON.parse(JSON.stringify(v));added++;}if(added)saveMine();S={...DEF(),...JSON.parse(JSON.stringify(it.S))};if(!allThemes()[S.theme])S.theme='bluehour';if(!layoutOf(S.layout))setLayout('two');changed();toast('Opened “'+it.name+'”.'+(added?' Its own theme or layout is back in your lists.':''));}},'Open'),
     h('button',{type:'button',onclick:()=>copyText(it.text)},'Copy'),
     h('button',{type:'button','aria-label':'Delete '+it.name,onclick:()=>{const a=savedList();a.splice(i,1);setSaved(a);renderSaved();}},'✕'))));
   f.append(ul);}

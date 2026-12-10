@@ -216,6 +216,15 @@ textarea{resize:vertical;line-height:1.5}
 .shead select{width:auto;padding:5px 8px;font-size:13px}
 .shead .chk input{accent-color:var(--accent);width:17px;height:17px}
 .stools{display:inline-flex;gap:4px}
+.stools.mv{padding-left:6px;border-left:1px solid var(--line)}
+.sec input.stitle{flex:1 1 160px;width:auto;min-width:120px;max-width:420px;padding:5px 8px;border:1px solid transparent;background:transparent;font:600 12px/1.2 var(--f-body);letter-spacing:.08em;color:var(--muted);text-transform:none}
+.sec input.stitle::placeholder{color:var(--muted);opacity:1}
+.sec input.stitle:hover{border-color:var(--line)}
+.sec input.stitle:focus{border-color:var(--accent);background:var(--bg);color:var(--ink)}
+.sec.mine{border-style:dashed}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 2px}
+.addrow select{width:auto}
+.addrow .help{flex-basis:100%}
 .stext{min-height:70px}
 .toprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
 .toprow .help{flex:1}
@@ -277,7 +286,7 @@ body.aiwait .stext,body.aiwait #out{opacity:.7}
   </section>
 
   <section class="stage" aria-label="The parts of the prompt">
-    <div class="toprow"><span class="help">Each part below has its own 🎲 dice, 🔓 lock and ✨ more detail. Type in any part to make it your own.</span><b id="count2"></b><button type="button" id="copyTop" class="primary">Copy prompt</button></div>
+    <div class="toprow"><span class="help">Each part has its own 🎲 dice, 🔓 lock and ✨ more detail. Rename, reorder or add parts, and type in any of them to make it your own.</span><b id="count2"></b><button type="button" id="copyTop" class="primary">Copy prompt</button></div>
     <div class="secs" id="secs"></div>
   </section>
 
@@ -577,6 +586,18 @@ const ASPECTS={'4:5':'vertical','2:3':'vertical','9:16':'tall vertical','1:1':'s
 const GENRES=['stylish urban editorial poster','fashion magazine spread','cinematic campaign poster','art-zine page','film-still collage poster'];
 const DESIGNS=['contemporary graphic design','Swiss grid design','Y2K collage design','minimal Japanese graphic design','brutalist editorial layout'];
 const TYPEW=['experimental magazine typography','bold condensed lettering','delicate serif typography','hand-lettered type'];
+/* ---------- ready-made parts you can add; the dice pick between their versions ---------- */
+const IDEAS={
+ camera:{title:'CAMERA & LENS',opts:['Shot on a 50mm lens at f/1.8 with a shallow depth of field, eye-level framing and a natural, honest perspective.','Shot on a 35mm wide lens just below eye level, with deep focus and a documentary, street-photography feel.','Shot on an 85mm portrait lens wide open, with creamy bokeh, gentle compression and the eyes in perfect focus.','Shot on a 24mm lens close to the subject for a bold, slightly exaggerated perspective full of energy.']},
+ pose:{title:'POSE & EXPRESSION',opts:['A relaxed, unposed stance with weight on one leg, hands loosely in pockets and a calm, faraway gaze.','Caught mid-step and mid-turn, as if someone just called their name, with a small, surprised half-smile.','Leaning against a wall with arms folded, chin slightly lifted, and a cool, self-assured expression.','Head tilted down with eyes looking up at the camera, a soft, quiet and slightly shy expression.']},
+ hair:{title:'HAIR & MAKEUP',opts:['Natural, dewy skin with visible texture, softly flushed cheeks, groomed brows and a sheer lip tint. Hair loose and slightly undone.','Clean, glowing skin with a fine graphic eyeliner flick and a matte rosy lip. Hair sleek and tucked behind the ears.','Bare, fresh-faced makeup with a hint of shimmer on the eyelids and lips. Hair in a messy low bun with face-framing strands.','Bold editorial makeup with a smudged smoky eye and glossy lips, and hair slicked back with a wet-look finish.']},
+ props:{title:'PROPS & DETAILS',opts:['A takeaway coffee cup, wired earphones and a small paperback tucked under the arm.','A vintage film camera on a strap, a crumpled ticket and a set of keys on a ring.','A bouquet of wrapped flowers, a canvas tote bag and a folded newspaper.','A transparent umbrella, a phone with a cracked case and a half-eaten pastry in paper.']},
+ background:{title:'BACKGROUND & EXTRAS',opts:['A few blurred passers-by in the background, a bicycle leaning against a wall and handwritten posters on a noticeboard.','An empty background with long leading lines, a single distant figure and a quiet, lonely atmosphere.','Busy background life: shop signs, crossing traffic, steam from a vent and pigeons taking flight, all softly out of focus.','A clean, uncluttered background with one strong graphic element, like a painted wall, a staircase or a doorway.']},
+ grading:{title:'COLOR GRADING',opts:['Cool teal shadows and warm, creamy highlights, with slightly lifted blacks and a soft, faded film curve.','Rich, saturated colors with deep blacks and punchy contrast, like a glossy magazine print.','Muted, desaturated tones with a gentle green tint in the shadows and soft, low contrast.','Warm, golden grading with peachy skin tones, honey highlights and gently crushed shadows.']},
+ weather:{title:'WEATHER & SEASON',opts:['A light drizzle with fine droplets in the air and wet, reflective surfaces everywhere.','A breezy late-summer day, with clothes and hair moving and a few leaves drifting through the frame.','A crisp, clear winter morning with visible breath in the cold air and soft low sun.','A humid, hazy evening with a heavy sky and a warm, glowing atmosphere just before a storm.']},
+ mood:{title:'MOOD & STORY',opts:['The quiet moment just after a goodbye: wistful, reflective and a little bittersweet.','The first evening of a long-awaited trip: excited, free and full of possibility.','A secret walk home after a night out: tired, happy and quietly euphoric.','An ordinary afternoon turned cinematic: calm, curious and gently romantic.']},
+ keep:{title:'KEEP CONSISTENT',opts:['Keep the character\'s face, hairstyle, outfit and accessories exactly the same as in the reference image.','Match the reference image\'s character, colors and lighting closely, changing only the pose and the setting.','Keep the outfit identical to the reference, including every color, fabric, button and accessory.','Preserve the reference image\'s composition and color palette while making the character and clothing new.']},
+};
 const AVOIDS=['Avoid distorted hands, extra fingers, warped faces, duplicated limbs and misspelled text.','No watermarks, logos, signatures or random gibberish text.','Avoid plastic-looking skin, over-smoothing and heavy AI artifacts.','Keep anatomy natural and proportions realistic.'];
 
 
@@ -592,22 +613,28 @@ async function saveFile(blob,filename){
 
 /* ---------- what you've chosen ---------- */
 const DEF=()=>({v:1,theme:'bluehour',layout:'two',aspect:'4:5',format:'sections',person:'',head:'ELECTRIC BLUE',headAuto:true,sub:'夜のはじまり',subAuto:true,
-  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,shots:SHOT_PLAN.two.slice(),secs:{avoid:{on:false}},photoMode:'all'});
+  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,custom:[],order:null,shots:SHOT_PLAN.two.slice(),secs:{avoid:{on:false}},photoMode:'all'});
 let S=DEF();
 const T=()=>THEMES[S.theme]||THEMES.bluehour,LY=()=>LAYOUTS[S.layout]||LAYOUTS.two,panels=()=>LY().panels;
 const multi=()=>panels().length>1;
 const newSeed=()=>(Math.random()*2147483647)|0;
 /* every part of the prompt, in order */
-function secKeys(){return['intro','layout','character',...panels().map((_,i)=>'panel'+i),'fashion','type','finish','avoid'];}
+/* every part of the prompt: the built-in ones, then the ones you added, in the order you've put them */
+function natKeys(){return['intro','layout','character',...panels().map((_,i)=>'panel'+i),'fashion','type','finish','avoid',...(S.custom||[]).map(c=>'c-'+c.id)];}
+function secKeys(){const nat=natKeys();if(!Array.isArray(S.order))return nat;const res=S.order.filter(k=>nat.includes(k));
+  nat.forEach((k,i)=>{if(res.includes(k))return;let j=-1;for(let q=i-1;q>=0;q--){const at=res.indexOf(nat[q]);if(at>=0){j=at;break;}}res.splice(j+1,0,k);});return res;}
+const customOf=k=>(S.custom||[]).find(c=>'c-'+c.id===k);
 function sec(k){if(!S.secs[k])S.secs[k]={};const s=S.secs[k];if(s.on==null)s.on=true;if(s.seed==null)s.seed=newSeed();return s;}
 function shotOf(i){let k=S.shots[i];if(!SHOTS[k]){k=(SHOT_PLAN[S.layout]||[])[i]||'portrait';S.shots[i]=k;}return k;}
-function titleOf(k){if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return multi()?'CHARACTER, LIGHTING & ATMOSPHERE':'CHARACTER, SETTING & LIGHT';
+function titleOf(k){const nm=S.secs[k]&&S.secs[k].name;return nm&&nm.trim()?nm.trim():baseTitle(k);}
+function baseTitle(k){if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?IDEAS[c.idea].title:'NEW PART';}if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return multi()?'CHARACTER, LIGHTING & ATMOSPHERE':'CHARACTER, SETTING & LIGHT';
   if(k.startsWith('panel')){const i=+k.slice(5),s=sec(k);return`${panels()[i]||'PANEL'} — ${s.title||SHOTS[shotOf(i)].title}`;}
   return{fashion:'FASHION STYLING',type:'TYPOGRAPHY & GRAPHIC DESIGN',finish:'FILM TEXTURE & FINISH',avoid:'AVOID'}[k]||k;}
 const langOf=s=>/[぀-ヿ一-鿿]/.test(s)?'Japanese':/[가-힯]/.test(s)?'Korean':/[Ѐ-ӿ]/.test(s)?'Cyrillic':'';
 
 /* the text a part gets when you haven't written your own */
 function gen(k){const r=rnd(sec(k).seed),t=T(),n=panels().length;
+  if(k.startsWith('c-')){const c=customOf(k);return c&&IDEAS[c.idea]?pickOf(r,IDEAS[c.idea].opts):'';}
   if(k==='intro')return`A ${pickOf(r,GENRES)} combining ${t.photo}, ${pickOf(r,DESIGNS)}, and ${pickOf(r,TYPEW)}. ${t.mood}`;
   if(k==='layout')return LY().text({shape:ASPECTS[S.aspect]||'vertical'})+` Aspect ratio ${S.aspect}.`;
   if(k==='character'){const who=n<2?'':(n===2?(S.layout==='cover'?'Both photographs':'Both panels'):n===3?'All three panels':'All four photographs')+' must feature the exact same character with identical facial features, hairstyle, hair color, body proportions, outfit, accessories, and clothing details.';
@@ -632,12 +659,12 @@ const textOf=k=>{const s=sec(k);return s.text!=null?s.text:gen(k);};
 
 /* the whole prompt */
 function promptText(){const ks=secKeys().filter(k=>sec(k).on&&textOf(k).trim());
-  if(S.format==='sections')return ks.map(k=>k==='intro'?textOf(k).trim():`[${titleOf(k)}]\n${textOf(k).trim()}`).join('\n');
+  if(S.format==='sections')return ks.map(k=>k==='intro'&&!(sec(k).name||'').trim()?textOf(k).trim():`[${titleOf(k)}]\n${textOf(k).trim()}`).join('\n');
   const flat=ks.map(k=>textOf(k).trim().replace(/\s*\n\s*/g,' ')).join(' ');
   return S.format==='mj'?flat.replace(/ ?Aspect ratio [0-9:]+\./,'')+` --ar ${S.aspect} --style raw`:flat;}
 
 /* ---------- dice ---------- */
-function rollSec(k){const s=sec(k);if(s.locked)return;s.text=null;s.title=null;s.seed=newSeed();
+function rollSec(k){const s=sec(k);if(s.locked)return;if(k.startsWith('c-')){const c=customOf(k);if(!c||!IDEAS[c.idea])return;}s.text=null;s.title=null;s.seed=newSeed();
   if(k.startsWith('panel')){const i=+k.slice(5),used=S.shots.filter((_,j)=>j!==i),pool=Object.keys(SHOTS).filter(x=>!used.includes(x));S.shots[i]=pickOf(Math.random,pool);}
   if(k==='type'){S.type=pickOf(Math.random,Object.keys(TYPE_STYLES));}
   if(k==='finish'){S.finish=pickOf(Math.random,Object.keys(FINISHES));S.finishAuto=false;}}
@@ -648,21 +675,35 @@ function setLayout(l){S.layout=l;S.shots=(SHOT_PLAN[l]||['portrait']).slice();S.
 
 /* ---------- the sections on the page ---------- */
 function autosize(ta){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,900)+'px';}
-function renderSecs(){const box=$('secs');box.innerHTML='';
-  for(const k of secKeys()){const s=sec(k),own=s.text!=null,ta=h('textarea',{class:'stext',id:'t-'+k,rows:3,spellcheck:'true','aria-label':titleOf(k)});ta.value=textOf(k);ta.disabled=!s.on;
+function moveSec(k,d){const ks=secKeys(),i=ks.indexOf(k),j=i+d;if(i<0||j<0||j>=ks.length)return;[ks[i],ks[j]]=[ks[j],ks[i]];S.order=ks;changed();
+  requestAnimationFrame(()=>{const el=document.querySelector(`[data-k="${k}"] [data-mv="${d}"]`);if(el)el.focus();});}
+function addSec(idea){const id=rndCode(6),k='c-'+id;S.custom=(S.custom||[]).concat([{id,idea:IDEAS[idea]?idea:''}]);sec(k);changed();
+  requestAnimationFrame(()=>{const c=document.querySelector(`[data-k="${k}"]`);if(c){c.scrollIntoView({block:'center',behavior:'smooth'});const f=c.querySelector(idea?'textarea':'.stitle');if(f)f.focus();}});}
+function dropSec(k){S.custom=(S.custom||[]).filter(c=>'c-'+c.id!==k);delete S.secs[k];if(Array.isArray(S.order))S.order=S.order.filter(x=>x!==k);changed();toast('Part removed. Undo brings it back.');}
+function renderSecs(){const box=$('secs');box.innerHTML='';const ks=secKeys();
+  ks.forEach((k,idx)=>{const s=sec(k),cu=k.startsWith('c-'),c=cu?customOf(k):null,own=s.text!=null||!!(s.name&&s.name.trim()),
+      ta=h('textarea',{class:'stext',id:'t-'+k,rows:3,spellcheck:'true','aria-label':titleOf(k),placeholder:cu?'Write this part yourself, or press ✨ to let the AI write it.':''});ta.value=textOf(k);ta.disabled=!s.on;
     ta.oninput=()=>{s.text=ta.value;autosize(ta);card.classList.add('own');outNow();save();};
     const on=h('input',{type:'checkbox','aria-label':'Use '+titleOf(k)});on.checked=s.on;on.onchange=()=>{s.on=on.checked;renderSecs();outNow();save();};
-    const ib=(lab,txt,fn,extra)=>h('button',{type:'button',class:'ib'+(extra?' '+extra:''),title:lab,'aria-label':lab+': '+titleOf(k),onclick:fn},txt);
+    const nm=h('input',{type:'text',class:'stitle',value:s.name||'',placeholder:baseTitle(k),'aria-label':'Name of this part',title:'Click to rename this part',autocomplete:'off',spellcheck:'false'});
+    nm.oninput=()=>{s.name=nm.value;ta.setAttribute('aria-label',titleOf(k));outNow();save();};
+    const ib=(lab,txt,fn,extra,attrs)=>h('button',{type:'button',class:'ib'+(extra?' '+extra:''),title:lab,'aria-label':lab+': '+titleOf(k),onclick:fn,...(attrs||{})},txt);
     const tools=h('span',{class:'stools'});
-    if(own)tools.append(ib('Back to the generated text','↺',()=>{s.text=null;s.title=null;renderSecs();outNow();save();}));
-    tools.append(ib('More detail (AI)','✨',()=>expand(k)),ib(s.locked?'Unlock':'Lock it so the dice leave it alone',s.locked?'🔒':'🔓',()=>{if(!s.locked&&s.text==null)s.text=textOf(k);s.locked=!s.locked;renderSecs();save();},s.locked?'on':''),
-      ib('Roll this part again','🎲',()=>{if(s.locked){toast('Unlock it first.');return;}rollSec(k);changed();}));
+    if(own)tools.append(ib('Back to the generated text and name','↺',()=>{s.text=null;s.title=null;s.name='';renderSecs();outNow();save();}));
+    tools.append(ib(cu&&!textOf(k).trim()?'Write it (AI)':'More detail (AI)','✨',()=>expand(k)),ib(s.locked?'Unlock':'Lock it so the dice leave it alone',s.locked?'🔒':'🔓',()=>{if(!s.locked&&s.text==null)s.text=textOf(k);s.locked=!s.locked;renderSecs();save();},s.locked?'on':''));
+    if(!cu||IDEAS[c&&c.idea])tools.append(ib('Roll this part again','🎲',()=>{if(s.locked){toast('Unlock it first.');return;}rollSec(k);changed();}));
+    const mv=h('span',{class:'stools mv'},ib('Move up','↑',()=>moveSec(k,-1),'',{disabled:idx===0,'data-mv':'-1'}),ib('Move down','↓',()=>moveSec(k,1),'',{disabled:idx===ks.length-1,'data-mv':'1'}));
+    if(cu)mv.append(ib('Remove this part','✕',()=>dropSec(k)));
     let pick=null;
-    if(k.startsWith('panel')){const i=+k.slice(5);pick=h('select',{'aria-label':'Shot for '+panels()[i]});Object.entries(SHOTS).forEach(([v,o])=>pick.append(h('option',{value:v},o.title.toLowerCase().replace(/^./,c=>c.toUpperCase()))));pick.value=shotOf(i);
+    if(k.startsWith('panel')){const i=+k.slice(5);pick=h('select',{'aria-label':'Shot for '+panels()[i]});Object.entries(SHOTS).forEach(([v,o])=>pick.append(h('option',{value:v},o.title.toLowerCase().replace(/^./,ch=>ch.toUpperCase()))));pick.value=shotOf(i);
       pick.onchange=()=>{S.shots[i]=pick.value;s.text=null;s.title=null;changed();};}
-    const card=h('div',{class:'sec'+(s.on?'':' off')+(own?' own':'')+(s.locked?' locked':'')},
-      h('div',{class:'shead'},h('label',{class:'chk'},on),h('b',{},titleOf(k)),pick,h('span',{class:'spacer'}),tools),ta);
-    box.append(card);requestAnimationFrame(()=>autosize(ta));}}
+    const card=h('div',{class:'sec'+(s.on?'':' off')+(own?' own':'')+(s.locked?' locked':'')+(cu?' mine':''),'data-k':k},
+      h('div',{class:'shead'},h('label',{class:'chk'},on),nm,pick,h('span',{class:'spacer'}),tools,mv),ta);
+    box.append(card);requestAnimationFrame(()=>autosize(ta));});
+  const sel=h('select',{'aria-label':'Add a ready-made part'},h('option',{value:''},'Add a ready-made part…'),...Object.entries(IDEAS).map(([k,v])=>h('option',{value:k},cap(v.title.toLowerCase()))));
+  sel.onchange=()=>{if(sel.value)addSec(sel.value);};
+  box.append(h('div',{class:'addrow'},h('button',{type:'button',onclick:()=>addSec('')},'＋ Add a blank part'),sel,
+    h('p',{class:'help'},'Click any part’s name to rename it. ↑ ↓ change the order, and parts you add can be removed with ✕.')));}
 function outNow(){const t=promptText();$('out').value=t;const w=(t.match(/\S+/g)||[]).length;$('count').textContent=`${w.toLocaleString()} words · ${t.length.toLocaleString()} characters`;$('count2').textContent=`${w.toLocaleString()} words`;}
 function changed(){renderSecs();renderOpts();outNow();save();}
 
@@ -782,10 +823,10 @@ async function fromPhoto(){if(!PHOTO){toast('Choose a photo first.');return;}con
     else if(mode==='outfit')put('fashion',[j.fashion,j.palette].filter(Boolean).join('\n'));
     else{put('intro',j.intro);put('character',[gen('character').split('\n')[0]&&multi()?gen('character').split('\n')[0]:'',j.scene].filter(Boolean).join('\n'));put('finish',j.finish);}
     changed();toast(mode==='outfit'?'The outfit is in Fashion styling. Roll or edit anything else.':'Done. The parts it wrote are marked, and you can roll or edit any of them.');});}
-async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock it first.');return;}
-  await aiRun('Adding detail to '+titleOf(k).toLowerCase()+'…',async()=>{
-    const j=await AI.ask({schema:{type:'object',additionalProperties:false,required:['text'],properties:{text:{type:'string'}}},
-      prompt:`You improve prompts for AI image generators. Rewrite the section below so it is about one and a half to two times as long, more vivid and more specific, keeping every existing detail and its purpose. If it has two short paragraphs, keep two. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt, for context:\n${promptText()}\n\nSection to rewrite:\n${cur}`});
+async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock it first.');return;}if(!cur.trim()&&!(titleOf(k)&&titleOf(k)!=='NEW PART')){toast('Give the part a name first, so the AI knows what to write.');return;}
+  await aiRun((cur.trim()?'Adding detail to ':'Writing ')+titleOf(k).toLowerCase()+'…',async()=>{
+    const blank=!cur.trim(),j=await AI.ask({schema:{type:'object',additionalProperties:false,required:['text'],properties:{text:{type:'string'}}},
+      prompt:blank?`You write prompts for AI image generators. Write the section named below from scratch, about 60 to 120 words, matching the rest of the prompt in style, detail and subject. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt:\n${promptText()}`:`You improve prompts for AI image generators. Rewrite the section below so it is about one and a half to two times as long, more vivid and more specific, keeping every existing detail and its purpose. If it has two short paragraphs, keep two. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt, for context:\n${promptText()}\n\nSection to rewrite:\n${cur}`});
     if(j&&j.text){s.text=String(j.text).trim();changed();}});}
 
 /* ---------- the photo for "From a photo" ---------- */

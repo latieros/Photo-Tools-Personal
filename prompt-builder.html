@@ -137,6 +137,7 @@ button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{padding:7px 10px;font-size:13px}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.anynow{font-weight:400;opacity:.65;text-transform:none;letter-spacing:0}
 .chk{display:inline-flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
 .chk input{accent-color:var(--accent);width:16px;height:16px;flex:none}
 .help{font-size:12px;color:var(--muted);margin:0}
@@ -671,7 +672,7 @@ async function saveFile(blob,filename){
 
 /* ---------- what you've chosen ---------- */
 const DEF=()=>({v:2,theme:'bluehour',kind:'photo',layout:'single',aspect:'4:5',letter:'none',length:'medium',format:'sections',person:'',head:'ELECTRIC BLUE',headAuto:true,sub:'夜のはじまり',subAuto:true,
-  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,keepKind:false,multi:false,custom:[],order:null,shots:['portrait'],secs:{avoid:{on:false}},photoMode:'all'});
+  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,free:{kind:true,theme:true,layout:true,aspect:true,letter:true,type:true,finish:true},multi:false,custom:[],order:null,shots:['portrait'],secs:{avoid:{on:false}},photoMode:'all'});
 let S=DEF();
 /* ---------- your own themes and layouts: kept in this browser for every prompt, next to the built-in examples ---------- */
 const MYKEY='pb-mine';let MY={themes:{},layouts:{}};
@@ -747,14 +748,16 @@ const wpick=(o)=>{const r=Math.random()*Object.values(o).reduce((a,b)=>a+b,0);le
 function layoutsFor(kind){const K=KINDS[kind]||KINDS.photo;if(!S.multi)return['single'];const mine=['poster','series','collage'].includes(kind)?Object.keys(MY.layouts):[];return[...K.layouts,...mine];}
 /* the kinds of image on offer: without several pictures, only those that work as one picture */
 const kindsNow=()=>Object.keys(KINDS).filter(k=>S.multi||KINDS[k].layouts.includes('single'));
-function setMulti(on){S.multi=on;if(!on){if(!kindsNow().includes(S.kind))setKind('photo');else if(S.layout!=='single')setLayout('single');}changed();toast(on?'Several pictures are on: layouts, photo series and collages can come up.':'One picture only: every prompt is a single image.');}
-function setKind(kind,quiet){S.kind=kind;const K=KINDS[kind];if(!layoutsFor(kind).includes(S.layout))setLayout(K.layouts[0]);if(!quiet){S.letter=K.letter;if(!K.aspects.includes(S.aspect))S.aspect=K.aspects[0];}}
-function newComposition(){const R=Math.random;PTUNDO.commit();if(!S.keepTheme)S.theme=pickOf(R,Object.keys(allThemes()));
-  const kw={photo:30,still:14,poster:22,cover:8,series:14,collage:8};if(!S.keepKind||!kindsNow().includes(S.kind))S.kind=wpick(Object.fromEntries(kindsNow().map(k=>[k,kw[k]||10])));const K=KINDS[S.kind];
-  const lays=layoutsFor(S.kind);setLayout(lays.length>1&&R()<.85?pickOf(R,K.layouts.filter(l=>l!=='single').concat(K.layouts.includes('single')?['single','single']:[]))||K.layouts[0]:pickOf(R,lays));
-  S.letter={photo:R()<.12?'captions':'none',still:'none',poster:wpick({head:45,headsub:35,captions:20}),cover:'headsub',series:R()<.3?'captions':'none',collage:R()<.7?'captions':'head'}[S.kind];
-  S.aspect=pickOf(R,K.aspects);S.type=pickOf(R,Object.keys(TYPE_STYLES));S.finish=R()<.6?(FINISHES[T().finish]?T().finish:'35mm'):pickOf(R,Object.keys(FINISHES));S.finishAuto=false;
-  S.headAuto=true;S.subAuto=true;themeWords();S.textOn=Math.floor(R()*panels().length);
+function setMulti(on){S.multi=on;pin('layout',false);if(!on){if(!kindsNow().includes(S.kind))setKind('photo');else if(S.layout!=='single')setLayout('single');}changed();toast(on?'Several pictures are on: layouts, photo series and collages can come up.':'One picture only: every prompt is a single image.');}
+/* a Basics choice left on Any is filled in by 🎲 New composition; one you picked stays as it is */
+const isAny=f=>!S.free||S.free[f]!==false,pin=(f,on)=>{S.free={...(S.free||{}),[f]:!on};};
+function setKind(kind,quiet){S.kind=kind;const K=KINDS[kind];if(!layoutsFor(kind).includes(S.layout)){setLayout(K.layouts[0]);pin('layout',false);}if(!quiet){if(isAny('letter'))S.letter=K.letter;if(isAny('aspect')&&!K.aspects.includes(S.aspect))S.aspect=K.aspects[0];}}
+function newComposition(){const R=Math.random;PTUNDO.commit();if(isAny('theme'))S.theme=pickOf(R,Object.keys(allThemes()));
+  const kw={photo:30,still:14,poster:22,cover:8,series:14,collage:8};if(isAny('kind')||!kindsNow().includes(S.kind)){const ok=kindsNow().filter(k=>isAny('layout')||layoutsFor(k).includes(S.layout));S.kind=wpick(Object.fromEntries((ok.length?ok:kindsNow()).map(k=>[k,kw[k]||10])));}const K=KINDS[S.kind];
+  const lays=layoutsFor(S.kind);if(isAny('layout')||!lays.includes(S.layout))setLayout(lays.length>1&&R()<.85?pickOf(R,K.layouts.filter(l=>l!=='single').concat(K.layouts.includes('single')?['single','single']:[]))||K.layouts[0]:pickOf(R,lays));else setLayout(S.layout);
+  if(isAny('letter'))S.letter={photo:R()<.12?'captions':'none',still:'none',poster:wpick({head:45,headsub:35,captions:20}),cover:'headsub',series:R()<.3?'captions':'none',collage:R()<.7?'captions':'head'}[S.kind];
+  if(isAny('aspect'))S.aspect=pickOf(R,K.aspects);if(isAny('type'))S.type=pickOf(R,Object.keys(TYPE_STYLES));if(isAny('finish')){S.finish=R()<.6?(FINISHES[T().finish]?T().finish:'35mm'):pickOf(R,Object.keys(FINISHES));S.finishAuto=false;}
+  if(isAny('theme')){S.headAuto=true;S.subAuto=true;}themeWords();S.textOn=Math.floor(R()*panels().length);
   const pool=(K.shots||Object.keys(SHOTS)).slice();S.shots=panels().map(()=>pool.splice(Math.floor(R()*pool.length),1)[0]||pickOf(R,Object.keys(SHOTS)));
   for(const k of secKeys()){const s=sec(k);if(s.locked)continue;if(k.startsWith('c-')&&!(customOf(k)&&IDEAS[customOf(k).idea]))continue;s.text=null;s.title=null;s.seed=newSeed();}
   changed();PTUNDO.commit();toast(`A new ${K.name.toLowerCase()}: ${T().name.toLowerCase()}, ${LY().name.toLowerCase()}${S.letter==='none'?', no lettering':''}. Lock what you like and roll again.`);}
@@ -801,29 +804,32 @@ function changed(){renderSecs();renderOpts();outNow();save();}
 function selF(id,label,opts,val,on){const s=h('select',{id});opts.forEach(([v,l])=>s.append(h('option',{value:v},l)));s.value=val;s.onchange=()=>on(s.value);return h('div',{class:'field'},h('label',{for:id},label),s);}
 function txtF(id,label,val,on,dice,ph){const i=h('input',{type:'text',id,value:val,placeholder:ph||'',autocomplete:'off'});i.oninput=()=>on(i.value);
   return h('div',{class:'field'},h('label',{for:id},label),h('div',{class:'irow'},i,dice?h('button',{type:'button',class:'ib',title:'Pick one for me','aria-label':'Pick one for me: '+label,onclick:dice},'🎲'):null));}
+/* Any: the label says what it is this time, and a dropdown gets an Any entry at the top */
+const anyLabel=(label,f,now)=>isAny(f)&&now?h('span',{},label,h('span',{class:'anynow'},' · Any, now '+now)):label;
+const anyF=(f,el)=>{if(isAny(f))el.classList.add('any');return el;};
+function anySel(sel,label,any){sel.prepend(h('option',{value:'*'},label));sel.value=any?'*':sel.value;return sel;}
 function renderOpts(){const b=$('basicsF');b.innerHTML='';const K=KINDS[S.kind]||KINDS.photo,lays=layoutsFor(S.kind);
   const chk=(id,label,val,on)=>h('label',{class:'chk'},(()=>{const c=h('input',{type:'checkbox',id});c.checked=val;c.onchange=()=>on(c.checked);return c;})(),' '+label);
   b.append(h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:newComposition},'🎲 New composition'),h('button',{type:'button',onclick:composeAI},'✨ Compose with AI')),
-    h('div',{class:'row'},chk('o-keep','Keep the theme',S.keepTheme,v=>{S.keepTheme=v;save();}),chk('o-keepk','Keep the kind of image',S.keepKind,v=>{S.keepKind=v;save();})),
     h('div',{class:'row'},chk('o-multi','Several pictures and special layouts',S.multi,setMulti)),
-    h('p',{class:'help'},(S.multi?'🎲 New composition picks a different kind of image, layout, shots, camera, lettering and look.':'🎲 New composition picks a different kind of image, shot, camera, lettering and look, always as one picture. Tick Several pictures for split panels, photo series and collages.')+' ✨ Compose with AI writes an original one for the theme. Locked parts never change.'),
-    segF('o-kind','Kind of image',kindsNow().map(k=>[k,KINDS[k].name]),S.kind,v=>{setKind(v);changed();}),
-    h('div',{class:'field'},h('label',{for:'o-theme'},'Theme'),h('div',{class:'irow'},groupSel('o-theme',THEMES,MY.themes,S.theme,v=>{S.theme=v;themeWords();changed();}),
+    h('p',{class:'help'},'Pick only what you care about and leave the rest on Any. 🎲 New composition fills in everything on Any with something new'+(S.multi?'':', always as one picture')+', and keeps what you picked. ✨ Compose with AI writes an original one around your picks'+(isAny('theme')?', inventing its own setting while the theme is on Any':'')+'. Locked parts never change.'),
+    anyF('kind',segF('o-kind',anyLabel('Kind of image','kind',K.name),[['*','Any'],...kindsNow().map(k=>[k,KINDS[k].name])],isAny('kind')?'*':S.kind,v=>{if(v==='*')pin('kind',false);else{pin('kind',true);setKind(v);}changed();})),
+    h('div',{class:'field'+(isAny('theme')?' any':'')},h('label',{for:'o-theme'},anyLabel('Theme','theme',T().name)),h('div',{class:'irow'},anySel(groupSel('o-theme',THEMES,MY.themes,S.theme,v=>{if(v==='*')pin('theme',false);else{pin('theme',true);S.theme=v;themeWords();}changed();}),'Any theme',isAny('theme')),
       h('button',{type:'button',class:'ib',title:'Another theme','aria-label':'Another theme',onclick:()=>{S.theme=pickOf(Math.random,Object.keys(allThemes()).filter(k=>k!==S.theme));themeWords();changed();}},'🎲'))),
     mineRow('theme'));
   if(lays.length>1||MY.layouts[S.layout]){const base=Object.fromEntries(K.layouts.map(k=>[k,LAYOUTS[k]]));
-    b.append(h('div',{class:'field'},h('label',{for:'o-layout'},'Layout'),groupSel('o-layout',base,['poster','series','collage'].includes(S.kind)?MY.layouts:{},S.layout,v=>{setLayout(v);changed();})),
+    b.append(h('div',{class:'field'+(isAny('layout')?' any':'')},h('label',{for:'o-layout'},anyLabel('Layout','layout',LY().name)),anySel(groupSel('o-layout',base,['poster','series','collage'].includes(S.kind)?MY.layouts:{},S.layout,v=>{if(v==='*')pin('layout',false);else{pin('layout',true);setLayout(v);}changed();}),'Any layout',isAny('layout'))),
       ['poster','series','collage'].includes(S.kind)?mineRow('layout'):null);}
-  b.append(segF('o-aspect','Shape',Object.keys(ASPECTS).map(a=>[a,a]),S.aspect,v=>{S.aspect=v;changed();}),
+  b.append(anyF('aspect',segF('o-aspect',anyLabel('Shape','aspect',S.aspect),[['*','Any'],...Object.keys(ASPECTS).map(a=>[a,a])],isAny('aspect')?'*':S.aspect,v=>{if(v==='*')pin('aspect',false);else{pin('aspect',true);S.aspect=v;}changed();})),
     segF('o-length','Length',Object.entries(LEN).map(([k,v])=>[k,`${v.name} (~${v.words})`]),S.length,v=>{S.length=v;changed();}),
     h('p',{class:'help'},`How much detail each part gets. The whole prompt never goes past ${LIMIT.toLocaleString()} words; the meter above the parts shows where you are.`),
     txtF('o-person','The character (optional)',S.person,v=>{S.person=v;outNowSoon();},()=>{S.person=pickOf(Math.random,PEOPLE);changed();},'Leave empty to let the AI decide'),
-    segF('o-letter','Lettering',Object.entries(LETTERS),S.letter,v=>{S.letter=v;changed();}));
+    anyF('letter',segF('o-letter',anyLabel('Lettering','letter',LETTERS[S.letter]),[['*','Any'],...Object.entries(LETTERS)],isAny('letter')?'*':S.letter,v=>{if(v==='*')pin('letter',false);else{pin('letter',true);S.letter=v;}changed();})));
   if(S.letter==='head'||S.letter==='headsub')b.append(txtF('o-head','Headline',S.head,v=>{S.head=v;S.headAuto=false;outNowSoon();},()=>{S.head=pickOf(Math.random,T().heads);S.headAuto=true;changed();},'The words of the headline'));
   if(S.letter==='headsub')b.append(txtF('o-sub','Second line',S.sub,v=>{S.sub=v;S.subAuto=false;outNowSoon();},()=>{S.sub=pickOf(Math.random,T().subs);S.subAuto=true;changed();},'Any language'));
-  if(S.letter==='head'||S.letter==='headsub')b.append(selF('o-type','Lettering style',Object.entries(TYPE_STYLES).map(([k,v])=>[k,v.name]),S.type,v=>{S.type=v;changed();}));
+  if(S.letter==='head'||S.letter==='headsub')b.append(anyF('type',selF('o-type',anyLabel('Lettering style','type',(TYPE_STYLES[S.type]||{}).name),[['*','Any style'],...Object.entries(TYPE_STYLES).map(([k,v])=>[k,v.name])],isAny('type')?'*':S.type,v=>{if(v==='*')pin('type',false);else{pin('type',true);S.type=v;}changed();})));
   if(S.letter!=='none'&&multi()&&S.layout!=='cover'&&S.kind!=='collage')b.append(selF('o-texton','Lettering goes on',panels().map((p,i)=>[String(i),cap(p.toLowerCase())]),String(S.textOn|0),v=>{S.textOn=+v;changed();}));
-  b.append(selF('o-finish','Film and finish',Object.entries(FINISHES).map(([k,v])=>[k,v.name]),S.finish,v=>{S.finish=v;S.finishAuto=false;changed();}),
+  b.append(anyF('finish',selF('o-finish',anyLabel('Film and finish','finish',(FINISHES[S.finish]||{}).name),[['*','Any finish'],...Object.entries(FINISHES).map(([k,v])=>[k,v.name])],isAny('finish')?'*':S.finish,v=>{if(v==='*')pin('finish',false);else{pin('finish',true);S.finish=v;S.finishAuto=false;}changed();})),
     segF('o-format','Write it as',[['sections','Sections with headings'],['paragraph','One paragraph'],['mj','Paragraph + --ar']],S.format,v=>{S.format=v;changed();}),
     h('p',{class:'help'},S.format==='sections'?'A short overview, then each part under its own heading.':S.format==='mj'?'One paragraph with the shape added as --ar at the end, for Midjourney.':'Everything in one paragraph, for generators that ignore headings.'));
   renderSaved();}
@@ -883,12 +889,12 @@ Describe places, light and clothes only; if a picture has people, never name or 
     if(!j||!j.name)throw new Error('no theme came back. Try again');
     const id='my-'+rndCode(6),clean=v=>Array.isArray(v)?v.map(x=>String(x).trim()).filter(Boolean):String(v==null?'':v).trim();
     const t={};for(const k of Object.keys(THEME_SCHEMA.properties))t[k]=clean(j[k]);if(!FINISHES[t.finish])t.finish='35mm';if(!['in','on','at','by','near'].includes(t.at))t.at='in';
-    MY.themes[id]=t;saveMine();S.theme=id;S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
+    MY.themes[id]=t;saveMine();S.theme=id;pin('theme',true);S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
     for(const k of secKeys()){const s=sec(k);if(!s.locked&&s.text==null)s.seed=newSeed();}
     AIT.open=false;AIT.words='';AIT.pic=null;EDITING='theme';changed();toast(`“${t.name}” is ready. Change anything in the form, or roll the dice.`);
     requestAnimationFrame(()=>{const f=document.querySelector('.mineform');if(f)f.scrollIntoView({block:'start',behavior:'smooth'});});});}
 function newMine(kind){const isT=kind==='theme',id='my-'+rndCode(6);
-  if(isT){const t=T();MY.themes[id]=JSON.parse(JSON.stringify({...t,name:'My '+t.name.toLowerCase()}));S.theme=id;}
+  if(isT){const t=T();MY.themes[id]=JSON.parse(JSON.stringify({...t,name:'My '+t.name.toLowerCase()}));S.theme=id;pin('theme',true);}
   else{const l=LY(),shape=ASPECTS[S.aspect]||'vertical';MY.layouts[id]={name:'My '+l.name.toLowerCase(),panels:l.panels.slice(),text:l.text({shape:'{shape}'}).replace(shape,'{shape}')};setLayout(id);}
   saveMine();EDITING=kind;changed();toast(isT?'A copy of the theme to change as you like. It stays in the list under My own.':'A copy of the layout to change as you like. It stays in the list under My own.');
   requestAnimationFrame(()=>{const f=document.querySelector('.mineform input');if(f){f.focus();f.select();}});}
@@ -1085,7 +1091,7 @@ async function composeAI(){const ks=secKeys().filter(x=>sec(x).on&&!sec(x).locke
   const props={};ks.forEach(x=>props[x]={type:'string',description:titleOf(x)});const t=T(),K=KINDS[S.kind]||KINDS.photo;
   await aiRun('Composing…',async()=>{
     const j=await AI.ask({schema:{type:'object',additionalProperties:false,required:ks,properties:props},
-      prompt:`You write prompts for AI image generators. Invent one ORIGINAL composition for the theme below and write each section of the prompt for it. Make it specific and surprising, not a stock pose: choose a particular story moment, an action or gesture, a camera angle and lens, a framing, where the light comes from, and styling details, and keep every section consistent with each other.\nKind of image: ${K.name}. Layout: ${LY().name}, with ${panels().length} picture${panels().length>1?'s':''} (${panels().join(', ')}).\nLettering: ${LETTERS[S.letter]}${S.letter==='head'||S.letter==='headsub'?` (headline "${S.head}"${S.letter==='headsub'?`, second line "${S.sub}"`:''})`:''}. ${S.letter==='none'?'There must be no text in the image.':''}\n${S.person.trim()?'The character: '+S.person.trim()+'\n':''}Theme (use it as inspiration, not a script): ${JSON.stringify({name:t.name,photography:t.photo,mood:t.mood,place:t.place,settings:t.scene,lighting:t.light,palette:t.palette,styles:t.styles,clothes:t.items,finish:(FINISHES[S.finish]||{}).name})}\n${RULES}\nAll the sections together must be about ${budget} words and never more. ${locked.length?`These locked sections stay as they are; fit around them:\n${locked.map(x=>titleOf(x)+': '+textOf(x)).join('\n')}\n`:''}Write these sections, one field each, using the key in angle brackets:\n${ks.map(x=>`<${x}> ${titleOf(x)}`).join('\n')}`});
+      prompt:`You write prompts for AI image generators. Invent one ORIGINAL composition from the choices below and write each section of the prompt for it. Make it specific and surprising, not a stock pose: choose a particular story moment, an action or gesture, a camera angle and lens, a framing, where the light comes from, and styling details, and keep every section consistent with each other.\nKind of image: ${K.name}. Layout: ${LY().name}, with ${panels().length} picture${panels().length>1?'s':''} (${panels().join(', ')}).\nLettering: ${LETTERS[S.letter]}${S.letter==='head'||S.letter==='headsub'?` (headline "${S.head}"${S.letter==='headsub'?`, second line "${S.sub}"`:''})`:''}. ${S.letter==='none'?'There must be no text in the image.':''}\n${S.person.trim()?'The character: '+S.person.trim()+'\n':''}${isAny('theme')?'No theme was chosen: invent your own setting, time of day, light, color palette, styling and mood, something fresh rather than a stock look.':'Theme (use it as inspiration, not a script): '+JSON.stringify({name:t.name,photography:t.photo,mood:t.mood,place:t.place,settings:t.scene,lighting:t.light,palette:t.palette,styles:t.styles,clothes:t.items})}\n${isAny('finish')?'Choose the film, camera or finish that suits it best.':'Finish: '+(FINISHES[S.finish]||{}).name+'.'}\n${RULES}\nAll the sections together must be about ${budget} words and never more. ${locked.length?`These locked sections stay as they are; fit around them:\n${locked.map(x=>titleOf(x)+': '+textOf(x)).join('\n')}\n`:''}Write these sections, one field each, using the key in angle brackets:\n${ks.map(x=>`<${x}> ${titleOf(x)}`).join('\n')}`});
     let n=0;for(const x of ks)if(j&&typeof j[x]==='string'&&j[x].trim()){sec(x).text=j[x].trim();n++;}
     changed();toast(`A new composition in ${n} parts, ${wc(promptText())} words. Undo takes it back.`);});}
 /* ---------- ✂️ Shorten: every unlocked part made tighter, so the whole prompt fits the Length (and never passes the limit) ---------- */
@@ -1122,7 +1128,8 @@ function save(){clearTimeout(saveT);saveT=setTimeout(writeState,400);PTUNDO.note
 function flushAutosave(){clearTimeout(saveT);return writeState();}
 /* before the split, the character part also held the setting and light: written or locked text is divided in two, the last paragraph becoming the setting */
 /* before Kind of image, everything was a poster: older work keeps its layout and lettering */
-function fromV1(st){if(st&&!st.kind){st.kind=st.layout==='cover'?'cover':st.layout==='single'?'photo':'poster';st.letter=(st.head||'').trim()?((st.sub||'').trim()?'headsub':'head'):'captions';st.length=st.length||'long';if(st.kind==='photo')st.letter='none';}if(st&&st.multi===undefined)st.multi=!!st.layout&&st.layout!=='single';return st;}
+function fromV1(st){if(st&&!st.kind){st.kind=st.layout==='cover'?'cover':st.layout==='single'?'photo':'poster';st.letter=(st.head||'').trim()?((st.sub||'').trim()?'headsub':'head'):'captions';st.length=st.length||'long';if(st.kind==='photo')st.letter='none';}if(st&&st.multi===undefined)st.multi=!!st.layout&&st.layout!=='single';
+  if(st&&!st.free){st.free={kind:!st.keepKind,theme:!st.keepTheme,layout:true,aspect:true,letter:true,type:true,finish:true};delete st.keepKind;delete st.keepTheme;}return st;}
 function splitOld(st){const c=st&&st.secs&&st.secs.character;if(!c||st.secs.scene)return st;
   if(c.text!=null){const parts=String(c.text).split('\n').filter(x=>x.trim());st.secs.scene={on:c.on,locked:c.locked,text:parts.length?parts.pop():''};c.text=parts.length?parts.join('\n'):null;if(c.text==null)c.locked=false;}
   if(Array.isArray(st.order)&&!st.order.includes('scene')){const i=st.order.indexOf('character');st.order.splice(i<0?st.order.length:i+1,0,'scene');}

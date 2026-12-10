@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Prompt Builder</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F7F3E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1630" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Photo Tools">
+<script id="pt-sw">/* offline support, and a note when a new version of Photo Tools has arrived; same on every page */
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&window.top===window.self){
+  var ptHad=!!navigator.serviceWorker.controller;
+  addEventListener('load',function(){navigator.serviceWorker.register('sw.js').then(function(r){
+    /* look for a new version when you come back to the page, and every hour while it stays open */
+    var chk=function(){r.update().catch(function(){});};document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')chk();});setInterval(chk,36e5);
+  }).catch(function(){});});
+  /* the new version has taken over: offer to reload, saving your work first. The first install isn't an update, so it stays quiet */
+  navigator.serviceWorker.addEventListener('controllerchange',function(){if(!ptHad||document.getElementById('ptUpd'))return;
+    var b=document.createElement('div');b.id='ptUpd';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:300;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 10px 10px 16px;border-radius:12px;background:var(--ink,#0A1630);color:var(--bg,#F7F3E8);font:500 14px/1.3 var(--f-body,system-ui,sans-serif);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:calc(100% - 24px)';
+    var t=document.createElement('span');t.textContent='Photo Tools has been updated.';
+    var go=document.createElement('button');go.type='button';go.textContent='Reload';go.style.cssText='font:600 14px/1 var(--f-body,system-ui,sans-serif);padding:9px 14px;border-radius:8px;border:0;background:var(--accent,#C8A24A);color:var(--accent-ink,#0A1630);cursor:pointer';
+    var no=document.createElement('button');no.type='button';no.textContent='Later';no.style.cssText='font:500 14px/1 var(--f-body,system-ui,sans-serif);padding:9px 10px;border-radius:8px;border:0;background:transparent;color:inherit;opacity:.8;cursor:pointer';
+    go.onclick=function(){go.disabled=true;var p;try{p=typeof flushAutosave==='function'?flushAutosave():null;}catch(e){p=null;}Promise.race([Promise.resolve(p).catch(function(){}),new Promise(function(r){setTimeout(r,1500);})]).then(function(){location.reload();});};
+    no.onclick=function(){b.remove();};b.append(t,go,no);(document.body||document.documentElement).append(b);});
+}}catch(e){}</script>
+<style id="pt-theme-css">
+/* light/dark switch, added next to each page's name; same on every page */
+:root header button.pt-theme{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;min-width:0;padding:0;margin:0;border:1px solid var(--line);border-radius:50%;background:var(--panel);color:var(--ink);cursor:pointer;align-self:center;box-shadow:none;font:inherit;line-height:0}
+:root header button.pt-theme:hover{border-color:var(--accent);color:var(--accent);background:var(--panel)}
+:root header button.pt-theme:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root header button.pt-theme svg{width:18px;height:18px;display:block}
+header:not(.top){position:relative;padding-right:46px}
+header:not(.top)>button.pt-theme{position:absolute;top:0;right:0}
+</style>
+<script id="pt-theme-js">/* light or dark: dark unless you pick light with the switch; the choice is kept for every tool */
+(function(){var K='pt-theme',d=document.documentElement,C={light:'#F7F3E8',dark:'#0A1630'},
+SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
+var mem=null;function saved(){try{var v=localStorage.getItem(K);if(v==='light'||v==='dark')return v;}catch(e){}return mem;}
+function now(){return saved()||'dark';}
+function apply(){var cur=now();d.setAttribute('data-theme',cur);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.content=C[cur];});
+  var b=document.getElementById('ptTheme');if(b){var n=cur==='dark'?'light':'dark';b.setAttribute('aria-label','Switch to '+n+' mode');b.title='Switch to '+n+' mode';b.innerHTML=cur==='dark'?SUN:MOON;}}
+window.ptTheme={get:now,set:function(t){mem=t;try{localStorage.setItem(K,t);}catch(e){}apply();}};
+apply();
+addEventListener('storage',function(e){if(e.key===K)apply();});
+document.addEventListener('DOMContentLoaded',function(){var h=document.querySelector('header');if(!h||document.getElementById('ptTheme'))return;
+  var b=document.createElement('button');b.type='button';b.id='ptTheme';b.className='pt-theme';
+  b.addEventListener('click',function(){ptTheme.set(now()==='dark'?'light':'dark');});
+  var t=h.querySelector('h1');if(t&&h.classList.contains('top'))t.after(b);else h.prepend(b);apply();});
+})();</script>
+<style id="pt-switch-css">
+/* the All tools menu next to each tool's name; same on every tool page */
+:root nav.switch{position:relative;display:inline-block;width:auto;order:0;max-width:100%;padding:0;border:0;border-radius:0;background:none;overflow:visible;align-self:center}
+:root nav.switch .sw-btn{display:inline-flex;align-items:center;gap:9px;width:auto;min-width:0;margin:0;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:500 14px/1 var(--f-body,system-ui,sans-serif);cursor:pointer;box-shadow:none;white-space:nowrap}
+:root nav.switch .sw-btn:hover,:root nav.switch .sw-btn[aria-expanded="true"]{border-color:var(--accent);background:var(--panel);color:var(--ink)}
+:root nav.switch .sw-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+:root nav.switch .sw-chev{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.7}
+:root nav.switch .sw-btn[aria-expanded="true"] .sw-chev{transform:translateY(2px) rotate(225deg)}
+:root nav.switch .sw-menu{position:absolute;z-index:70;top:calc(100% + 6px);left:0;display:grid;grid-template-columns:repeat(4,auto);gap:4px 16px;width:max-content;max-width:calc(100vw - 16px);max-height:min(72vh,600px);overflow:auto;overscroll-behavior:contain;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 14px 40px rgba(0,0,0,.3);text-align:left}
+:root nav.switch .sw-menu[hidden]{display:none}
+:root nav.switch .sw-g{display:flex;flex-direction:column;gap:1px;min-width:0}
+:root nav.switch .sw-g>span{padding:6px 10px 7px;font:600 11px/1 var(--f-body,system-ui,sans-serif);text-transform:uppercase;letter-spacing:.1em;color:var(--accent)}
+:root nav.switch .sw-g a{display:block;padding:8px 10px;border-radius:7px;font:500 14px/1.15 var(--f-body,system-ui,sans-serif);text-decoration:none;white-space:nowrap}
+:root nav.switch .sw-g a:not([aria-current]):hover{background:rgba(128,128,128,.16)}
+@media (max-width:760px){
+  :root nav.switch .sw-menu{grid-template-columns:1fr 1fr;width:calc(100vw - 24px);gap:10px 8px}
+  :root nav.switch .sw-g a{padding:10px;white-space:normal}
+}
+</style>
+<script id="pt-switch-js">/* opens and closes the All tools menu, and keeps it on the screen */
+(function(){document.addEventListener('DOMContentLoaded',function(){var n=document.querySelector('nav.switch');if(!n)return;var b=n.querySelector('.sw-btn'),m=n.querySelector('.sw-menu');if(!b||!m)return;
+  function set(open){m.hidden=!open;b.setAttribute('aria-expanded',String(open));if(!open)return;
+    m.style.left='0px';var r=m.getBoundingClientRect(),w=document.documentElement.clientWidth,dx=0;if(r.right>w-8)dx=w-8-r.right;if(r.left+dx<8)dx=8-r.left;m.style.left=dx+'px';}
+  b.addEventListener('click',function(){set(m.hidden);});
+  document.addEventListener('click',function(e){if(!m.hidden&&!n.contains(e.target))set(false);});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!m.hidden){set(false);b.focus();}});
+  n.addEventListener('focusout',function(e){if(!m.hidden&&e.relatedTarget&&!n.contains(e.relatedTarget))set(false);});
+  addEventListener('pageshow',function(){set(false);});
+});})();</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Lora:wght@500;600;700&family=Unbounded:wght@600&display=swap">
+<style>
+/* Layout: settings on the left, the photo on the right with the save buttons under it; on phones the photo comes first */
+:root{
+  --bg:#F7F3E8; --panel:#FFFDF7; --ink:#0A1630; --muted:#4A5368; --line:#E2DAC4;
+  --accent:#8A6A1F; --accent-ink:#FFFFFF; --soft:#F1E7CC; --stage:#ECE5D2; --check:#E2DAC4;
+  --f-display:"Lora","Familjen Grotesk",system-ui,sans-serif;
+  --f-body:"Familjen Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0A1630; --panel:#111F3D; --ink:#F7F3E8; --muted:#C9C5B9; --line:#24365A;
+  --accent:#C8A24A; --accent-ink:#0A1630; --soft:#233457; --stage:#060E20; --check:#111F3D; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A1630; --panel:#111F3D; --ink:#F7F3E8; --muted:#C9C5B9; --line:#24365A;
+  --accent:#C8A24A; --accent-ink:#0A1630; --soft:#233457; --stage:#060E20; --check:#111F3D; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);padding-inline:16px;padding-block:18px 40px}
+[hidden]{display:none!important}
+.top{max-width:1400px;margin:0 auto 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.brand{font:600 22px/1.1 var(--f-display);letter-spacing:-.01em;margin:0}
+.brand span{color:var(--accent)}
+.top p{margin:0;color:var(--muted)}
+.spacer{flex:1}
+.switch{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel);align-self:center;max-width:100%;overflow-x:auto}
+.switch a{font:500 14px/1 var(--f-body);color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:7px;white-space:nowrap}
+.switch a:hover{color:var(--ink)}
+.switch a[aria-current="page"]{background:var(--ink);color:var(--bg)}
+.switch a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-areas:"opts stage" "opts save";gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.label{font:600 11px/1 var(--f-body);text-transform:uppercase;letter-spacing:.12em;color:var(--muted);margin:0}
+button,.btn{font:500 14px/1 var(--f-body);border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:9px 13px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;position:relative}
+button:hover,.btn:hover{border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.primary:hover{border-color:var(--accent);filter:brightness(1.08)}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row button,.row .btn{font-size:13px;padding:8px 11px}
+.opts{grid-area:opts;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.grp{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.flabel{font-size:13px;font-weight:500;display:flex;justify-content:space-between;gap:8px}
+.rv{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:400}
+.field input[type=range]{accent-color:var(--accent);width:100%}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:7px 10px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.help{font-size:12px;color:var(--muted);margin:0}
+.fhead{font:600 13px/1.2 var(--f-display);margin:4px 0 -4px;padding-top:12px;border-top:1px solid var(--line)}
+.photo{display:flex;align-items:center;gap:10px}
+.photo .thumb{width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg);border:1px solid var(--line);flex:none}
+.photo .info{min-width:0;font-size:13px}
+.photo .info b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.sw{display:inline-flex;gap:2px;margin-left:2px}
+.sw i{display:block;width:8px;height:12px;border-radius:2px}
+.stage{grid-area:stage;display:flex;flex-direction:column;gap:8px;min-width:0}
+.canvas-wrap{position:relative;display:grid;place-items:center;padding:16px;border-radius:12px;min-height:300px;
+  background:var(--stage) conic-gradient(var(--check) 25%,transparent 0 50%,var(--check) 0 75%,transparent 0) 0 0/22px 22px}
+.canvas-wrap.drop{outline:3px dashed var(--accent);outline-offset:-8px}
+canvas#cv{display:block;max-width:100%;max-height:min(74vh,900px);width:auto;height:auto;touch-action:none;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+canvas#cv.movable{cursor:grab}
+canvas#cv.dragging{cursor:grabbing}
+.cta{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.under{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.under .help{flex:1;min-width:200px}
+.save{grid-area:save;display:flex;flex-direction:column;gap:12px}
+.phead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.status{min-height:1.2em;font-size:13px;color:var(--accent);margin:0}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "save" "opts"}
+  .opts{position:static;max-height:none}
+  .canvas-wrap{padding:10px;min-height:220px}
+  canvas#cv{max-height:62vh}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* phone touches */
+@media (max-width:900px){
+  body{padding-inline:12px}
+  .top p{display:none}
+  .seg button,.row button{padding:10px 12px;font-size:14px}
+  .field input[type=range]{height:30px}
+}
+/* folding sections (phones and wide screens) */
+.fsec{border-top:1px solid var(--line);margin:4px -16px 0;padding:0 16px}
+.fold{width:100%;justify-content:space-between;border:0;background:transparent;padding:14px 0;font:600 14px/1.2 var(--f-display);border-radius:0;color:var(--ink)}
+.fold .chev{width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;margin-right:4px;flex:none}
+.fold[aria-expanded="true"] .chev{transform:rotate(45deg)}
+.foldbody{display:flex;flex-direction:column;gap:14px;padding-bottom:14px}
+/* wide screens: the whole width, settings on both sides of the picture */
+@media (min-width:1440px){
+  body{padding-inline:20px;padding-block:14px 24px}
+  .top,.app{max-width:none}
+  .top{margin-bottom:12px}
+  .app{grid-template-columns:380px minmax(0,1fr) 380px;grid-template-areas:"left stage opts" "left save opts";gap:16px 20px}
+  .pt-left{grid-area:left}
+  .opts,.pt-left{position:sticky;top:14px;max-height:calc(100vh - 28px);overflow:auto;overscroll-behavior:contain}
+  .stage{gap:10px}
+  .stage>.phead{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .stage>.phead .label{margin-right:4px}
+  .canvas-wrap{min-height:360px}
+  canvas#cv{max-height:calc(100vh - 250px)}
+}
+
+/* Prompt Builder: the parts of the prompt, the finished prompt, and the AI settings */
+.app{grid-template-areas:"opts stage" "opts save"}
+input[type=text],input[type=password],select,textarea{font:15px/1.4 var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0;box-sizing:border-box}
+textarea{resize:vertical;line-height:1.5}
+.irow{display:flex;gap:6px;align-items:center}
+.ib{flex:none;width:36px;height:36px;padding:0;justify-content:center;font-size:16px;line-height:1}
+.ib.on{border-color:var(--accent);background:var(--soft)}
+.stage{gap:10px}
+.secs{display:flex;flex-direction:column;gap:10px}
+.sec{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.sec.off{opacity:.55}
+.sec.own{border-left:4px solid var(--accent)}
+.sec.locked{background:var(--soft)}
+.shead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.shead b{font:600 12px/1.2 var(--f-body);letter-spacing:.08em;color:var(--muted)}
+.shead select{width:auto;padding:5px 8px;font-size:13px}
+.shead .chk input{accent-color:var(--accent);width:17px;height:17px}
+.stools{display:inline-flex;gap:4px}
+.stext{min-height:70px}
+.toprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.toprow .help{flex:1}
+#out{min-height:260px;font:13px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.pdrop{display:flex;align-items:center;gap:10px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.pdrop.drop{border-color:var(--accent);background:var(--soft)}
+.pdrop img{width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none}
+.slist{display:flex;flex-direction:column;gap:6px}
+.sitem{display:flex;align-items:center;gap:6px}
+.sitem .sname{flex:1;min-width:0;display:flex;flex-direction:column}
+.sitem .sname b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sitem button{padding:7px 9px;font-size:13px}
+body.aiwait .stext,body.aiwait #out{opacity:.7}
+.ai-note{font-size:12px;color:var(--muted)}
+@media (max-width:900px){.app{grid-template-areas:"opts" "stage" "save"}input[type=text],input[type=password],select,textarea{font-size:16px}.ib{width:42px;height:42px}}
+@media (min-width:1440px){.app{grid-template-areas:"left stage opts" "left save opts"}}
+</style>
+
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Prompt <span>Builder</span></h1>
+  <nav class="switch" aria-label="Switch tool"><button type="button" class="sw-btn" aria-expanded="false" aria-haspopup="true">All tools<span class="sw-chev" aria-hidden="true"></span></button><div class="sw-menu" hidden><div class="sw-g" role="group" aria-label="Photos"><span aria-hidden="true">Photos</span><a href="photo-frame-studio.html">Photo Frame Studio</a><a href="photo-splitter.html">Photo Splitter</a><a href="watermark.html">Watermark</a><a href="logo-stamp.html">Logo Stamp</a><a href="metadata-scrubber.html">Metadata Scrubber</a><a href="background-remover.html">Background Remover</a><a href="outfit-tags.html">Outfit Tags</a><a href="workout-card.html">Workout Card</a><a href="prompt-builder.html" aria-current="page">Prompt Builder</a></div><div class="sw-g" role="group" aria-label="Photo effects"><span aria-hidden="true">Photo effects</span><a href="glitch-filter.html">Glitch Filter</a><a href="double-exposure.html">Double Exposure</a><a href="duotone.html">Duotone</a><a href="light-leaks.html">Light Leaks</a><a href="tilt-shift.html">Tilt-Shift</a><a href="particle-overlay.html">Particle Overlay</a><a href="reveal.html">Reveal</a><a href="layer-reveal.html">Layer Reveal</a><a href="jigsaw-puzzle.html">Jigsaw Puzzle</a></div><div class="sw-g" role="group" aria-label="Words and comics"><span aria-hidden="true">Words and comics</span><a href="caption-maker.html">Caption Maker</a><a href="sfx-maker.html">SFX Maker</a><a href="effect-lines.html">Effect Lines</a><a href="panel-layouts.html">Panel Layouts</a><a href="bubble-maker.html">Bubble Maker</a><a href="motion-comic.html">Motion Comic</a><a href="visual-novel.html">Visual Novel</a></div><div class="sw-g" role="group" aria-label="Video"><span aria-hidden="true">Video</span><a href="video-layers.html">Video Layers</a><a href="chat-reel.html">Chat Reel</a><a href="delivery-reel.html">Delivery Reel</a><a href="live-stream.html">Live Stream</a></div></div></nav>
+  <p>Build long, detailed prompts for AI images, part by part. Roll the dice on any part, lock what you like, or start from a photo.</p>
+</header>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<main class="app">
+  <section class="card opts" aria-label="Settings">
+    <h4 class="fhead">Basics</h4>
+    <div class="grp" id="basicsF"></div>
+    <h4 class="fhead">From a photo</h4>
+    <div class="grp" id="photoF">
+      <div class="pdrop" id="pdrop"><img id="pthumb" alt="" hidden><div><b id="pname">Drop, paste or choose a photo</b><div class="row" style="margin-top:6px"><label class="btn" for="ppick">Choose photo<input type="file" id="ppick" accept="image/*"></label></div></div></div>
+      <div id="pmode"></div>
+      <div class="row"><button type="button" id="pread" class="primary" disabled>✨ Write the prompt from this photo</button><button type="button" id="aiStop" hidden>Stop</button></div>
+      <p class="status" id="aiStatus" role="status"></p>
+      <p class="help">The AI looks at the photo and writes the parts in the same detailed style. It never names who is in it; it only describes what it sees.</p>
+    </div>
+    <h4 class="fhead">AI connection</h4>
+    <div class="grp" id="aiF">
+      <div id="claudeMode" hidden>
+        <div class="field"><label for="aiTier">Claude model</label><select id="aiTier"><option value="default" selected>Balanced</option><option value="complex">Most capable, slower</option><option value="quick">Fastest</option></select></div>
+        <p class="help">Inside Claude this uses your own Claude account, so there’s no key to paste. The first time, it asks you to allow it.</p>
+      </div>
+      <div id="keyMode">
+        <div class="field"><label for="aiProv">Provider</label><select id="aiProv"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI-compatible (OpenAI, Ollama, LM Studio, OpenRouter…)</option></select></div>
+        <div class="field"><label for="aiModel">Model</label><input type="text" id="aiModel" list="aiModels" placeholder="claude-opus-5-5"><datalist id="aiModels"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"><option value="gpt-4o"></datalist></div>
+        <div class="field" id="aiBaseW" hidden><label for="aiBase">Base URL</label><input type="text" id="aiBase" placeholder="https://api.openai.com/v1  or  http://localhost:11434/v1"></div>
+        <div class="field"><label for="aiKey">API key</label><input type="password" id="aiKey" placeholder="sk-ant-…" autocomplete="off"></div>
+        <div class="field" id="aiEffortW"><label for="aiEffort">Effort</label><select id="aiEffort"><option value="low">Low (fastest)</option><option value="medium" selected>Medium</option><option value="high">High (most careful)</option></select></div>
+        <div class="row"><button type="button" id="aiForget">Forget key</button></div>
+        <p class="help">The key is kept only in this browser and shared with Outfit Tags, so you only enter it once.</p>
+      </div>
+      <p class="ai-note">Only the AI buttons (✨) use the internet: they send your photo or the prompt text to the provider above. Everything else stays on your device.</p>
+    </div>
+    <h4 class="fhead">My prompts</h4>
+    <div class="grp" id="savedF"></div>
+  </section>
+
+  <section class="stage" aria-label="The parts of the prompt">
+    <div class="toprow"><span class="help">Each part below has its own 🎲 dice, 🔓 lock and ✨ more detail. Type in any part to make it your own.</span><b id="count2"></b><button type="button" id="copyTop" class="primary">Copy prompt</button></div>
+    <div class="secs" id="secs"></div>
+  </section>
+
+  <section class="card save" aria-label="The finished prompt">
+    <div class="phead">
+      <h2 class="label">Your prompt</h2>
+      <span class="spacer"></span>
+      <button type="button" id="shareBtn" hidden>Share</button>
+      <button type="button" id="dlBtn">Save as text</button>
+      <button type="button" id="copyBtn" class="primary">Copy</button>
+    </div>
+    <textarea id="out" readonly aria-label="Your finished prompt"></textarea>
+    <p class="help" id="count"></p>
+    <p class="status" id="status" role="status"></p>
+  </section>
+</main>
+<script>
+/* pt-undo:start. Shared: undo and redo. Edit dev/shared/pt-undo.js, then run `python3 dev/build.py stamp`. */
+/* Each tool hands over two things: get() gives its project, set(project) puts one back and redraws. Every change is noted (from the
+   tool's save()); changes close together, like dragging a slider or typing, become one step. The buttons sit next to the tool's name,
+   with Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) as shortcuts; inside a text box those keys keep undoing the typing instead.
+   The project is kept as text. Pictures, videos and other objects that aren't plain data are kept by reference, so undo puts the very
+   same ones back rather than copies. */
+const PTUNDO=(()=>{
+  const MAX=80,refs=[],ids=new Map();let get=null,set=null,snap=null,past=[],future=[],busy=false,timer=0,first=0,bU=null,bR=null;
+  const enc=v=>JSON.stringify(v,(k,x)=>{if(typeof x==='function')return undefined;
+    if(x&&typeof x==='object'&&!Array.isArray(x)){const pr=Object.getPrototypeOf(x);if(pr!==Object.prototype&&pr!==null){let i=ids.get(x);if(i===undefined){i=refs.length;refs.push(x);ids.set(x,i);}return{__ptref:i};}}return x;});
+  const dec=s=>JSON.parse(s,(k,x)=>x&&typeof x==='object'&&typeof x.__ptref==='number'&&Object.keys(x).length===1?refs[x.__ptref]:x);
+  function bar(){if(bU)bU.disabled=!past.length&&!timer;if(bR)bR.disabled=!future.length;}
+  function commit(){clearTimeout(timer);timer=0;first=0;if(!get||busy){bar();return;}let now;try{now=get();}catch(e){bar();return;}
+    if(now!==snap){past.push(snap);if(past.length>MAX)past.shift();future=[];snap=now;}bar();}
+  /* a change happened: it becomes a step once things go quiet for a moment (or after 1.5 seconds of constant change) */
+  function note(){if(!get||busy)return;const t=performance.now();if(!first)first=t;clearTimeout(timer);timer=t-first>1500?(commit(),0):setTimeout(commit,400);bar();}
+  function go(from,to){commit();if(!from.length)return;to.push(snap);snap=from.pop();busy=true;try{set(dec(snap));}catch(e){console.warn('undo',e);}finally{busy=false;}
+    clearTimeout(timer);timer=0;first=0;bar();}
+  const undo=()=>go(past,future),redo=()=>go(future,past);
+  function buttons(){if(document.getElementById('ptUndo'))return;
+    if(!document.getElementById('pt-undo-css')){const st=document.createElement('style');st.id='pt-undo-css';
+      st.textContent='.pt-undo{display:inline-flex;gap:4px;align-self:center;flex:none}.pt-undo button{display:inline-grid;place-items:center;width:34px;height:34px;min-width:0;padding:0;margin:0;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:none;line-height:0}'+
+        '.pt-undo button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.pt-undo button:disabled{opacity:.35;cursor:default}.pt-undo button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.pt-undo svg{width:17px;height:17px;display:block}';
+      document.head.append(st);}
+    const ic=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    const mk=(id,label,keys,d,fn)=>{const b=document.createElement('button');b.type='button';b.id=id;b.title=`${label} (${keys})`;b.setAttribute('aria-label',label);b.innerHTML=ic(d);b.onclick=fn;return b;};
+    const mac=/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent),c=mac?'⌘':'Ctrl+';
+    const w=document.createElement('div');w.className='pt-undo';w.setAttribute('role','group');w.setAttribute('aria-label','Undo and redo');
+    bU=mk('ptUndo','Undo',c+'Z','M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',undo);bR=mk('ptRedo','Redo',mac?'⌘⇧Z':'Ctrl+Shift+Z','M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',redo);w.append(bU,bR);
+    const hd=document.querySelector('header'),nav=hd&&hd.querySelector('nav.switch');if(nav)nav.after(w);else if(hd)hd.append(w);bar();}
+  document.addEventListener('keydown',e=>{if(!get||!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=(e.key||'').toLowerCase();if(k!=='z'&&k!=='y')return;
+    const t=e.target;if(t&&(t.isContentEditable||/^(TEXTAREA|SELECT)$/.test(t.tagName)||(t.tagName==='INPUT'&&!/^(range|checkbox|radio|button|color|file)$/.test(t.type))))return;
+    e.preventDefault();if(k==='y'||e.shiftKey)redo();else undo();});
+  /* o: {get, set}. Call once the tool has loaded your saved work, so the first step starts from there */
+  function init(o){get=()=>enc(o.get());set=o.set;snap=get();past=[];future=[];buttons();}
+  return{init,note,undo,redo,commit};})();
+/* pt-undo:end */
+/* ================= phones and wide screens: fold-out sections ================= */
+const phoneMQ=matchMedia('(max-width:900px)'),isPhone=()=>phoneMQ.matches;
+const openSecs=new Set();
+/* ================= wide screens: full width, settings on both sides of the picture, sections fold ================= */
+const wideMQ=matchMedia('(min-width:1440px)'),isWide=()=>wideMQ.matches;
+/* pt-wide:start. Shared: wide screens: settings on both sides of the picture. Edit dev/shared/pt-wide.js, then run `python3 dev/build.py stamp`. */
+const ptMoves=[];
+function ptMove(el,parent,before){if(!el||!parent)return;ptMoves.push({el,p:el.parentNode,n:el.nextSibling});parent.insertBefore(el,before||null);}
+function ptUnmove(){while(ptMoves.length){const m=ptMoves.pop();m.p.insertBefore(m.el,m.n);}}
+/* everything in the settings panel before the section called firstRight moves to a second panel on the left */
+function ptSplit(panel,firstRight){if(!panel)return;let left=document.querySelector('.pt-left');
+  if(isWide()){if(!left){left=document.createElement('aside');left.className=panel.className+' pt-left';left.setAttribute('aria-label','Settings');left.id='';panel.before(left);}
+    for(const el of[...panel.children]){const f=el.querySelector&&(el.querySelector('.fold')||el.querySelector(':scope>h2'));if(f&&f.firstChild.textContent.trim()===firstRight)break;left.append(el);}}
+  else if(left){panel.prepend(...left.children);left.remove();}}
+/* o: {panel, key, open:[sections open the first time], firstRight, fold(panel), wide(), narrow()} */
+function ptWide(o){globalThis.ptKey=o.key||'';const p=o.panel;const apply=()=>{
+  if(isWide()&&!apply.loaded){apply.loaded=true;let v=null;try{v=JSON.parse(localStorage.getItem(o.key)||'null');}catch(e){}(Array.isArray(v)?v:o.open||[]).forEach(n=>openSecs.add(n));}
+  if(isWide()&&p&&!p.querySelector('.fsec'))(o.fold||(x=>foldSections(x,'h4.fhead')))(p);
+  ptUnmove();if(o.firstRight)ptSplit(p,o.firstRight);if(isWide()&&o.wide)o.wide();if(!isWide()&&o.narrow)o.narrow();};
+  apply();wideMQ.addEventListener('change',apply);return apply;}
+function keepOpen(){if(isWide()&&globalThis.ptKey)try{localStorage.setItem(globalThis.ptKey,JSON.stringify([...openSecs]));}catch(e){}}
+/* pt-wide:end */
+/* section headings (sel) fold their section away on a phone; tap one to open it */
+function foldSections(p,sel,stop){let body=null;
+  for(const el of[...p.children]){
+    if(el.matches(sel)){const name=el.textContent.trim(),open=openSecs.has(name);
+      const b=document.createElement('button');b.type='button';b.className='fold';b.setAttribute('aria-expanded',String(open));if(el.id)b.id=el.id;b.append(name);
+      const ch=document.createElement('span');ch.className='chev';ch.setAttribute('aria-hidden','true');ch.textContent='';b.append(ch);
+      body=document.createElement('div');body.className='foldbody';body.hidden=!open;const bd=body;
+      b.onclick=()=>{const o=bd.hidden;bd.hidden=!o;b.setAttribute('aria-expanded',String(o));if(o)openSecs.add(name);else openSecs.delete(name);keepOpen();};
+      const sec=document.createElement('div');sec.className='fsec';sec.append(b,body);el.replaceWith(sec);continue;}
+    if(body&&!(stop&&el.matches(stop)))body.append(el);}}
+
+
+if(isPhone())foldSections(document.querySelector('.opts'),'h4.fhead');
+ptWide({panel:document.querySelector('.opts'),key:'pb-open',open:['Basics','From a photo','My prompts'],firstRight:'From a photo',
+  wide(){const st=document.querySelector('.stage');ptMove(document.querySelector('.save .phead'),st,st.firstElementChild);}});
+
+/* ================= basics ================= */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* pt-ui:start. Shared: building the settings panels: elements, messages, sliders and button rows. Edit dev/shared/pt-ui.js, then run `python3 dev/build.py stamp`. */
+function h(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k==='style')e.style.cssText=v;else if(k.startsWith('on'))e[k]=v;else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v);}
+  kids.flat().forEach(c=>{if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(c));});return e;}
+function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{t.hidden=true;},4500);}
+function rangeF(id,label,min,max,step,val,fmt,on){const out=h('output',{class:'rv',for:id},fmt(val)),inp=h('input',{type:'range',id,min,max,step,value:val});inp.oninput=()=>{out.textContent=fmt(+inp.value);on(+inp.value);};return h('div',{class:'field'},h('label',{for:id},label,out),inp);}
+function segF(id,label,opts,val,on){const g=h('div',{class:'seg',role:'group','aria-labelledby':id+'-l'});opts.forEach(([v,l])=>g.append(h('button',{type:'button','aria-pressed':String(v===val),onclick:()=>on(v)},l)));return h('div',{class:'field'},h('span',{class:'flabel',id:id+'-l'},label),g);}
+/* pt-ui:end */
+
+/* ================= leaving nothing behind in what you save ================= */
+/* pt-clean:start. Shared: random file names and cleaned-up JPGs, so saved files carry nothing from the original. Edit dev/shared/pt-clean.js, then run `python3 dev/build.py stamp`. */
+/* ================= leaving nothing behind in what you save ================= */
+const rndCode=(n=6)=>{const a='abcdefghjkmnpqrstuvwxyz23456789',u=new Uint8Array(n);crypto.getRandomValues(u);return[...u].map(x=>a[x%a.length]).join('');};
+async function cleanJpeg(blob){try{const b=new Uint8Array(await blob.arrayBuffer());if(b[0]!==0xFF||b[1]!==0xD8)return blob;const parts=[b.subarray(0,2)];let p=2;
+  while(p+4<=b.length&&b[p]===0xFF){const m=b[p+1];if(m===0xDA){parts.push(b.subarray(p));return new Blob(parts,{type:'image/jpeg'});}
+    const n=(b[p+2]<<8)|b[p+3];if(!((m>=0xE1&&m<=0xEF)||m===0xFE))parts.push(b.subarray(p,p+2+n));p+=2+n;}
+  return blob;}catch(e){return blob;}}
+/* pt-clean:end */
+
+
+/* ================= Prompt Builder: long, detailed prompts for AI images, built in sections you can re-roll or edit ================= */
+const rnd=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+const pickOf=(r,a)=>a[Math.floor(r()*a.length)%a.length];
+const someOf=(r,a,n)=>{const c=a.slice(),o=[];while(c.length&&o.length<n)o.push(c.splice(Math.floor(r()*c.length),1)[0]);return o;};
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+', and '+a[a.length-1];
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+
+/* ---------- themes: the setting, the light, the colors, the clothes and the words that go with them ---------- */
+const THEMES={
+ bluehour:{at:'in',name:'Blue hour city',photo:'blue hour street photography',mood:'Cool, cinematic, atmospheric, and visually dynamic.',place:'the city',lightShort:'the city lights',
+  scene:['An urban street just after sunset, beneath a deep cobalt-blue twilight sky. Illuminated building windows, reflective glass surfaces, cool-toned pavement, distant city lights, and subtle streetlights.',
+         'A quiet downtown crossing at blue hour, with tall glass towers, glowing shop windows, wet asphalt and the first streetlights flickering on against a cobalt sky.'],
+  light:['Blue twilight reflections shimmer across glass buildings and urban surfaces, contrasted with soft warm amber window lights. Cool ambient light creates delicate blue rim lighting across the character\'s face, shoulders, and hair.',
+         'Soft cobalt ambient light wraps the scene, with small warm pools of amber from cafés and windows. A thin cool rim light outlines the character\'s hair and shoulders.'],
+  palette:['black','cobalt blue','midnight navy','ice blue','ivory','white','cool gray','charcoal','muted silver'],avoid:'Avoid overly warm or monochromatic outfits.',accent:'vivid electric blue',subColor:'cool ivory or white',
+  styles:['cool urban streetwear','soft city casual','modern nightwear','minimalist editorial styling'],
+  items:['leather outerwear','oversized jackets','denim','pale blue knitwear','crisp shirts','silver accessories','tailored or wide-leg trousers','long wool coats'],
+  heads:['ELECTRIC BLUE','BLUE HOUR','AFTER DARK','CITY NOCTURNE','COBALT'],subs:['夜のはじまり','青い時間','都会の夜'],leak:'natural cool blue light leaks',finish:'8mm'},
+ golden:{at:'on',name:'Golden hour seaside',photo:'golden hour seaside photography',mood:'Warm, sun-drenched, nostalgic, and effortlessly free.',place:'the shoreline',lightShort:'the low golden sun',
+  scene:['A wide sandy shoreline at golden hour, with gentle waves, scattered sea grass, a weathered wooden boardwalk and a hazy horizon where the sun sits low over the water.',
+         'A coastal cliff path above a calm sea at sunset, with wildflowers, pale stone, drifting sea mist and long shadows across the sand below.'],
+  light:['Low golden sunlight pours across the scene, creating glowing backlight, soft lens flare and warm highlights on the character\'s skin and hair. Long, gentle shadows stretch across the sand.',
+         'Honey-colored backlight turns loose strands of hair into glowing threads, with warm bounce light from the sand softly filling the face.'],
+  palette:['sand beige','cream','sun-faded white','terracotta','soft coral','sea-glass green','pale denim blue','warm gold'],avoid:'Avoid harsh neon colors and heavy black outfits.',accent:'sun-bleached coral',subColor:'warm cream',
+  styles:['relaxed resort wear','coastal linen styling','vintage summer casual','soft romantic editorial'],
+  items:['loose linen shirts','crochet knits','wide-brim straw hats','light cotton dresses','gold jewelry','rolled-up denim','woven bags','barefoot styling'],
+  heads:['SALT & SUN','GOLDEN HOUR','LAST LIGHT','SUMMER STATIC','SEA BREEZE'],subs:['夏の終わり','夕焼けの海','光の午後'],leak:'warm orange light leaks',finish:'35mm'},
+ neonrain:{at:'on',name:'Neon rain night',photo:'rain-soaked neon street photography',mood:'Moody, electric, cinematic, and full of reflections.',place:'the rainy neon street',lightShort:'the neon signs',
+  scene:['A narrow nighttime alley in heavy rain, lined with glowing neon signs, vending machines, steaming vents and puddles that mirror every light.',
+         'A crowded crossing late at night in light rain, with umbrellas, glowing billboards, wet asphalt and streaks of headlights blurring past.'],
+  light:['Magenta, cyan and red neon light bounces off the wet ground and the character\'s skin, with strong colored rim light and deep shadows. Raindrops sparkle in the glow.',
+         'Mixed neon light splits the character\'s face into cool cyan and warm pink tones, with glossy reflections on wet clothing and hair.'],
+  palette:['black','neon magenta','electric cyan','signal red','deep violet','chrome silver','wet asphalt gray'],avoid:'Avoid pastel or beige outfits that disappear in the dark.',accent:'hot neon magenta',subColor:'electric cyan',
+  styles:['techwear','glossy night-out fashion','cyber street style','sleek rainwear'],
+  items:['glossy raincoats','transparent umbrellas','leather boots','layered straps and harnesses','metallic accessories','oversized hoodies','cargo trousers','chunky sneakers'],
+  heads:['NEON RAIN','AFTER MIDNIGHT','STATIC CITY','NIGHT SIGNAL','OVERDRIVE'],subs:['雨の夜','ネオンの街','真夜中の雨'],leak:'magenta and cyan light leaks',finish:'cinestill'},
+ sakura:{at:'on',name:'Spring blossoms',photo:'spring blossom portrait photography',mood:'Soft, airy, romantic, and gently dreamy.',place:'the blossom-lined path',lightShort:'the drifting petals',
+  scene:['A quiet park path lined with cherry trees in full bloom, petals drifting through the air and carpeting the ground, with a small wooden bridge and soft morning haze.',
+         'A narrow residential lane under arching cherry blossoms, with old wooden houses, bicycles, and pale pink petals floating in the breeze.'],
+  light:['Soft diffused morning light filters through the blossoms, creating a gentle pink glow, delicate highlights on the character\'s hair and a light, airy atmosphere.',
+         'Bright overcast light makes the petals glow, with soft shadows and a subtle pastel haze over everything.'],
+  palette:['blossom pink','petal white','soft lilac','sage green','cream','powder blue','light gray'],avoid:'Avoid heavy dark outfits and harsh saturated colors.',accent:'soft rose pink',subColor:'deep plum',
+  styles:['soft feminine casual','light layered knitwear','romantic minimalism','preppy spring styling'],
+  items:['light cardigans','pleated skirts','loose blouses','trench coats','pearl accessories','ribbon details','loafers','cotton dresses'],
+  heads:['FIRST BLOOM','SPRING FEVER','PETAL DAYS','SOFT SEASON','HANAMI'],subs:['春の風','桜の季節','花びらの日'],leak:'soft pink light leaks',finish:'35mm'},
+ snow:{at:'on',name:'Snowy winter evening',photo:'winter night street photography',mood:'Quiet, cozy, crisp, and softly glowing.',place:'the snowy street',lightShort:'the warm window light',
+  scene:['A snowy side street in the early evening, with fresh snow on rooftops and railings, warm lit windows, string lights and soft flakes falling through the air.',
+         'A small town square after snowfall, with a lit shop front, frosted trees, footprints in fresh snow and a pale violet sky.'],
+  light:['Warm golden window light contrasts with cool blue snow shadows, giving the character a soft warm key light and a cool ambient fill. Snowflakes catch the light like tiny sparks.',
+         'Gentle lamp light makes the falling snow glow, with soft cool tones in the shadows and a cozy warm halo around the character.'],
+  palette:['snow white','charcoal','camel','deep burgundy','forest green','cream','silver gray'],avoid:'Avoid summer clothing and neon colors.',accent:'deep burgundy',subColor:'snow white',
+  styles:['cozy winter layering','classic outerwear','soft knit styling','elevated cold-weather casual'],
+  items:['chunky knit scarves','long wool coats','cable-knit sweaters','leather gloves','knit beanies','shearling jackets','tall boots','turtlenecks'],
+  heads:['FIRST SNOW','WINTER LIGHT','QUIET NIGHT','FROST','DECEMBER'],subs:['初雪','冬の夜','雪の灯り'],leak:'warm amber light leaks',finish:'35mm'},
+ desert:{at:'on',name:'Desert road trip',photo:'desert road trip photography',mood:'Free, dusty, sun-baked, and wide open.',place:'the desert highway',lightShort:'the harsh desert sun',
+  scene:['An empty highway stretching through a vast desert, with red rock formations, scattered scrub, a vintage car at the roadside and heat haze over the asphalt.',
+         'A dusty motel parking lot in the desert, with a faded neon sign, cracked pavement, cactus silhouettes and distant mountains.'],
+  light:['Strong late-afternoon sun throws long shadows and warm, contrasty light across the scene, with sun-bleached highlights and a hazy, dusty glow.',
+         'Hard sunlight creates bold shadows and bright highlights, with warm reflected light from the red earth filling the shadows.'],
+  palette:['dusty terracotta','sand','faded denim','rust orange','sun-bleached white','sage','turquoise'],avoid:'Avoid cold blue-gray outfits and formal styling.',accent:'burnt orange',subColor:'dusty cream',
+  styles:['western-inspired casual','vintage road-trip style','utility workwear','sun-faded Americana'],
+  items:['suede jackets','faded denim','cowboy boots','bandanas','sunglasses','vintage band tees','silver and turquoise jewelry','work shirts'],
+  heads:['OPEN ROAD','NO SIGNAL','HIGHWAY HEAT','WEST','DUST'],subs:['砂漠の道','どこまでも','旅の途中'],leak:'warm rust light leaks',finish:'disposable'},
+ cafe:{at:'in',name:'Rainy café afternoon',photo:'intimate café lifestyle photography',mood:'Calm, cozy, intimate, and quietly cinematic.',place:'the café',lightShort:'the rain-streaked window',
+  scene:['A small corner café on a rainy afternoon, with rain-streaked windows, warm wooden tables, steaming coffee cups, stacked books and blurred passers-by outside.',
+         'A cozy bakery café with large windows onto a wet street, pastries on the counter, soft music, and condensation on the glass.'],
+  light:['Soft gray daylight from the rainy window falls across the character\'s face, balanced by warm tungsten café lights in the background. Gentle reflections and droplets on the glass.',
+         'Diffused window light creates soft, flattering shadows, with warm amber practical lights glowing in the background.'],
+  palette:['warm brown','oat','cream','olive','muted navy','soft caramel','charcoal'],avoid:'Avoid flashy neon or glossy party outfits.',accent:'deep coffee brown',subColor:'cream',
+  styles:['cozy casual','soft academic style','relaxed knitwear','understated minimalism'],
+  items:['oversized cardigans','knit vests','collared shirts','corduroy trousers','wire-frame glasses','canvas tote bags','loafers','soft scarves'],
+  heads:['SLOW DAYS','RAIN CHECK','COFFEE & RAIN','STAY A WHILE','AFTERNOON'],subs:['雨の午後','喫茶店で','ゆっくり'],leak:'soft amber light leaks',finish:'35mm'},
+ y2kpool:{at:'by',name:'Y2K summer pool',photo:'flash-lit summer party photography',mood:'Playful, glossy, bold, and full of summer energy.',place:'the poolside',lightShort:'the shimmering pool',
+  scene:['A bright retro motel pool with turquoise water, white lounge chairs, inflatable rings, palm trees and a pastel-painted building in the background.',
+         'A rooftop pool party in the afternoon, with sparkling water, colorful floats, chrome railings and a clear blue sky.'],
+  light:['Bright midday sun plus direct on-camera flash create crisp, glossy highlights, saturated colors and rippling water caustics on skin and walls.',
+         'Hard summer sunlight with shimmering reflections from the pool dancing across the character, plus a punchy flash fill.'],
+  palette:['aqua','bubblegum pink','lemon yellow','chrome silver','white','lilac','tangerine'],avoid:'Avoid dark, muted or wintery outfits.',accent:'bubblegum pink',subColor:'aqua blue',
+  styles:['Y2K pop styling','playful swimwear-inspired fashion','glossy summer party looks','retro sporty style'],
+  items:['tinted sunglasses','baby tees','low-rise skirts','metallic accessories','butterfly clips','platform sandals','zip-up track jackets','beaded jewelry'],
+  heads:['POOL PARTY','SUMMER.EXE','SPLASH','HOT SUMMER','CHLORINE'],subs:['夏休み','プールサイド','真夏の日'],leak:'pink and aqua light leaks',finish:'disposable'},
+ autumn:{at:'in',name:'Autumn forest',photo:'autumn forest editorial photography',mood:'Warm, earthy, textured, and gently melancholic.',place:'the autumn forest',lightShort:'the falling leaves',
+  scene:['A forest path in late autumn, thick with red, orange and gold leaves, tall trees, a light mist between the trunks and fallen leaves covering the ground.',
+         'A park in autumn with a long avenue of golden trees, scattered benches, leaves swirling in the wind and soft fog in the distance.'],
+  light:['Low warm sunlight cuts through the trees in soft beams, lighting the falling leaves and giving the character warm, glowing highlights.',
+         'Soft overcast autumn light brings out rich, earthy colors with gentle contrast and a slightly moody haze.'],
+  palette:['rust','mustard','burgundy','olive','chocolate brown','cream','camel'],avoid:'Avoid bright neon and icy pastel outfits.',accent:'burnt rust',subColor:'cream',
+  styles:['earthy layered styling','vintage academia','outdoor heritage wear','soft romantic autumn looks'],
+  items:['wool blazers','chunky knits','plaid scarves','corduroy','leather boots','long skirts','trench coats','knit beanies'],
+  heads:['FALLING','AUTUMN TONES','GOLDEN LEAVES','OCTOBER','SEASON CHANGE'],subs:['秋の森','落ち葉','秋色'],leak:'warm amber light leaks',finish:'35mm'},
+ studio:{at:'in',name:'Studio flash',photo:'high-fashion studio photography',mood:'Bold, graphic, polished, and striking.',place:'the studio',lightShort:'the studio strobes',
+  scene:['A clean photo studio with a seamless colored paper backdrop, a few simple geometric props and a glossy floor reflecting the light.',
+         'A minimal studio set with a bold color-blocked backdrop and a single sculptural chair as a prop.'],
+  light:['Crisp studio strobes with a large softbox key light, a strong hair light and deep, clean shadows. Precise, high-end lighting with sharp detail.',
+         'Hard direct flash creating bold, graphic shadows on the backdrop, with glossy highlights on skin and fabric.'],
+  palette:['pure white','jet black','primary red','cobalt','chrome','bold yellow'],avoid:'Avoid busy prints that fight the backdrop.',accent:'primary red',subColor:'jet black',
+  styles:['avant-garde high fashion','sharp tailoring','sculptural silhouettes','minimal luxury'],
+  items:['structured blazers','sculptural coats','statement jewelry','opera gloves','pointed heels','satin trousers','oversized collars','bold sunglasses'],
+  heads:['ICON','STATEMENT','MODERN FORM','THE EDIT','POWER'],subs:['新しい形','強さ','モード'],leak:'subtle warm light leaks',finish:'digital'},
+ mall90s:{at:'in',name:'90s mall',photo:'nostalgic 90s snapshot photography',mood:'Retro, playful, bright, and nostalgic.',place:'the shopping mall',lightShort:'the mall lights',
+  scene:['A busy 90s shopping mall with a fountain, escalators, potted palms, neon shop signs, glass railings and a food court in the background.',
+         'An old arcade inside a mall, with glowing game cabinets, carpet with a bold pattern and colorful neon trim.'],
+  light:['Mixed fluorescent and neon lighting with a direct on-camera flash, giving slightly harsh highlights, bright colors and a candid snapshot feel.',
+         'Warm overhead mall lighting with colorful neon accents and a slight flash glare on glossy surfaces.'],
+  palette:['teal','purple','hot pink','acid yellow','denim blue','white','black'],avoid:'Avoid modern minimal or muted outfits.',accent:'teal and hot pink',subColor:'acid yellow',
+  styles:['90s casual','retro sporty style','grunge-lite','colorful vintage'],
+  items:['oversized denim jackets','windbreakers','scrunchies','chunky sneakers','baggy jeans','graphic tees','hoop earrings','small backpacks'],
+  heads:['MALL RAT','1997','REWIND','PLAY AGAIN','TOTALLY'],subs:['あの頃','思い出','放課後'],leak:'warm magenta light leaks',finish:'vhs'},
+ rooftop:{at:'on',name:'Rooftop sunset',photo:'rooftop sunset lifestyle photography',mood:'Dreamy, warm, urban, and quietly romantic.',place:'the rooftop',lightShort:'the setting sun',
+  scene:['A city rooftop at sunset, with string lights, potted plants, water towers and a sweeping skyline glowing orange and pink in the distance.',
+         'A rooftop terrace with low walls and antennas, laundry lines and a hazy pink sky over a dense skyline.'],
+  light:['Warm pink and orange sunset light wraps around the character, with soft backlight, gentle lens flare and the first city lights twinkling below.',
+         'Soft magenta dusk light with a warm glow on the character\'s face and a cooler violet sky behind.'],
+  palette:['sunset pink','peach','lavender','warm white','soft gold','denim blue','charcoal'],avoid:'Avoid heavy winter layers and neon colors.',accent:'warm sunset pink',subColor:'warm white',
+  styles:['relaxed city casual','soft romantic styling','easy layered summer looks','modern minimal'],
+  items:['oversized shirts','slip skirts','light knits','denim jackets','delicate gold jewelry','sneakers','silk scarves','wide trousers'],
+  heads:['ABOVE IT ALL','SKYLINE','DUSK','SUNSET CLUB','UP HERE'],subs:['屋上で','夕暮れ','空の色'],leak:'warm pink light leaks',finish:'35mm'},
+};
+
+/* ---------- layouts: how the picture is split up ---------- */
+const LAYOUTS={
+ single:{name:'One picture',panels:['MAIN IMAGE'],text:(o)=>`A single full-bleed ${o.shape} photograph used as a poster, with the character as the clear focal point and generous room for typography around them.`},
+ two:{name:'Two side by side',panels:['LEFT PANEL','RIGHT PANEL'],text:(o)=>`A ${o.shape} poster divided into two distinct photographic panels placed side by side. A clear vertical split separates the two compositions while maintaining a cohesive visual identity.`},
+ stacked:{name:'Two stacked',panels:['TOP PANEL','BOTTOM PANEL'],text:(o)=>`A ${o.shape} poster divided into two photographic panels stacked on top of each other. A clean horizontal split separates them, while matching color grading keeps the poster feeling like one piece.`},
+ three:{name:'Three panels',panels:['LEFT PANEL','CENTER PANEL','RIGHT PANEL'],text:(o)=>`A ${o.shape} poster divided into three tall photographic panels side by side, like a film strip triptych. Thin gaps separate the panels, and the sequence reads left to right as one moment.`},
+ grid:{name:'Four-photo grid',panels:['TOP LEFT','TOP RIGHT','BOTTOM LEFT','BOTTOM RIGHT'],text:(o)=>`A ${o.shape} poster arranged as a two-by-two grid of photographs with thin white borders, like a contact sheet or photo booth strip, each frame showing a different moment.`},
+ cover:{name:'Magazine cover',panels:['COVER PHOTO','INSET PHOTO'],text:(o)=>`A ${o.shape} fashion magazine cover with one full-bleed hero photograph and a smaller inset photograph placed in a lower corner with a thin white border.`},
+};
+
+/* ---------- shots: what each panel shows ---------- */
+const SHOTS={
+ motion:{title:'CINEMATIC MOTION',text:'A candid side-profile photograph of {same} walking through {place}. Capture a natural moment of movement rather than a posed fashion shot. Wind dramatically blows the character\'s hair, with loose strands flowing freely through the air. Clothing moves naturally with each step. Emphasize the flowing hair, dynamic silhouette, and interaction with {light}. Slight motion blur, atmospheric light diffusion, and cinematic photographic imperfections.'},
+ portrait:{title:'EDITORIAL PORTRAIT',text:'A sophisticated upper-body fashion editorial portrait of {same}, with {place} clearly visible in the background. Preserve the detailed scenery without replacing it with a plain or studio-like backdrop. A natural, slightly off-camera gaze and relaxed expression. Detailed facial features, beautiful hair texture, and crisp photographic focus, with a few loose strands moving gently in the breeze. Keep the face unobstructed by typography.'},
+ full:{title:'FULL-LENGTH LOOK',text:'A full-length fashion photograph of {same} standing {at} {place}, showing the complete outfit from head to toe. A confident, natural stance with one foot slightly forward. Every layer, texture and accessory is clearly visible, with {light} shaping the silhouette.'},
+ detail:{title:'CLOSE-UP DETAILS',text:'An intimate close-up of {same}\'s hands and accessories: rings, a watch or bracelet, the cuff of a sleeve and the texture of the fabric. Shallow depth of field with {place} melting into soft bokeh behind. Tactile, quiet and beautifully detailed.'},
+ low:{title:'LOW-ANGLE HERO',text:'A dramatic low-angle shot looking up at {same}, framed against the sky and the surroundings of {place}. A strong, graphic silhouette with clothing and hair caught in the wind. Bold perspective and a sense of scale, with {light} creating crisp edges.'},
+ reflect:{title:'REFLECTION',text:'{Same} seen through a glass window or mirror {at} {place}, with reflections of {light} layered over the image. A dreamy double-image effect, partly obscured and mysterious, while the face stays readable.'},
+ shoulder:{title:'OVER THE SHOULDER',text:'{Same} glancing back over one shoulder as if just called by name, {at} {place}. A fleeting candid look, hair swinging with the turn, slightly soft focus at the edges and a sharp, expressive gaze.'},
+ seated:{title:'QUIET MOMENT',text:'{Same} sitting on steps, a ledge or a low wall {at} {place}, relaxed and lost in thought. Knees drawn up or legs crossed, hands loose, an unposed in-between moment with gentle, natural light from {light}.'},
+ flash:{title:'FLASH SNAPSHOT',text:'A direct on-camera flash snapshot of {same} {at} {place}, with bright, slightly overexposed highlights on the face and a darker background. Spontaneous and playful, mid-laugh or mid-movement, with a candid party-photo feel.'},
+ wide:{title:'WIDE SCENE',text:'A wide establishing shot with {same} small in the frame, surrounded by the full sweep of {place}. Strong sense of atmosphere and space, leading lines drawing the eye to the character, and {light} setting the mood.'},
+ back:{title:'WALKING AWAY',text:'{Same} seen from behind, walking away into {place}. The outfit\'s back details, the swing of the hair and the long shadow are the focus, with a cinematic, story-like feeling of leaving.'},
+ laugh:{title:'CANDID LAUGH',text:'A warm, candid close portrait of {same} caught mid-laugh {at} {place}, eyes crinkled and head tilted slightly. Natural skin texture, loose hair across the cheek, and soft light from {light}.'},
+};
+/* which shots each panel starts with, by layout */
+const SHOT_PLAN={single:['portrait'],two:['motion','portrait'],stacked:['wide','portrait'],three:['motion','portrait','detail'],grid:['flash','portrait','detail','back'],cover:['portrait','full']};
+
+/* ---------- lettering ---------- */
+const TYPE_STYLES={
+ condensed:{name:'Bold condensed sans',head:(h,c)=>`Oversized, bold, condensed sans-serif typography reading "${h}" in ${c}. Large, expressive lettering with dramatic cropping, overlapping photographic layers, and editorial composition.`},
+ serif:{name:'Elegant serif masthead',head:(h,c)=>`A tall, high-contrast serif masthead reading "${h}" in ${c}, elegant and refined like a luxury fashion magazine, with fine hairlines and generous letter spacing.`},
+ script:{name:'Hand-painted script',head:(h,c)=>`Large hand-painted brush script reading "${h}" in ${c}, loose and expressive with visible brush texture, flowing across the photograph like a signature.`},
+ swiss:{name:'Swiss grid minimal',head:(h,c)=>`Clean Swiss-style typography reading "${h}" in ${c}, set in a strict grid with tight leading, small precise captions and bold flush-left alignment.`},
+ collage:{name:'Cut-out collage',head:(h,c)=>`A ransom-note collage headline reading "${h}", built from mismatched cut-out letters in ${c} and newsprint, with visible paper edges, tape and slight shadows.`},
+ chrome:{name:'Y2K chrome',head:(h,c)=>`Glossy 3D chrome typography reading "${h}" with ${c} reflections, bubbly rounded letterforms, sparkles and a slight bevel, in a playful Y2K style.`},
+};
+const ANNOT=[
+ 'sparse, delicate editorial annotations in small white lettering and minimal decorative line art. Fine white outlined stars, tiny sparkles, and subtle geometric accents. Elegant, delicate, hand-drawn linework with no solid fills.',
+ 'tiny handwritten notes and arrows in white pen, a small date stamp and a few doodled hearts, light and sketchy like a personal photo diary.',
+ 'small printer\'s registration marks, crop marks and a thin frame line, with a tiny issue number and page number in the corner.',
+ 'minimal white captions with the location, time and film frame number, set in a small monospaced typeface.',
+];
+
+/* ---------- film and finish ---------- */
+const FINISHES={
+ '8mm':{name:'8mm film',text:l=>`Authentic old analog 8mm film footage with a nostalgic, cinematic atmosphere. Subtle film grain, organic texture, gentle motion blur, soft optical diffusion, and ${l}. A sophisticated balance between imperfect analog photography and crisp contemporary graphic design.`},
+ '35mm':{name:'35mm film',text:l=>`Shot on 35mm color film like Kodak Portra 400, with fine natural grain, soft rolled-off highlights, gentle color shifts and ${l}. Warm, honest skin tones and a timeless, printed-photograph feel.`},
+ cinestill:{name:'Night film with halation',text:l=>`Shot on tungsten-balanced night film like CineStill 800T, with glowing red halation around bright lights, rich shadows, visible grain and ${l}. Moody, cinematic and slightly dreamlike.`},
+ polaroid:{name:'Instant photo',text:l=>`The look of an instant Polaroid photo, with soft focus, creamy faded colors, slightly lifted blacks, a gentle vignette and ${l}. Imperfect, intimate and nostalgic.`},
+ disposable:{name:'Disposable camera',text:l=>`The look of a disposable film camera with a built-in flash: punchy colors, harsh flash highlights, slight vignetting, visible grain and ${l}. Casual, fun and unpolished, with a printed date stamp in orange in one corner.`},
+ digital:{name:'Crisp digital',text:l=>`Ultra-sharp, high-resolution medium-format digital photography with precise detail, clean tones and controlled contrast, finished with ${l} and subtle grain for warmth. Polished and premium.`},
+ vhs:{name:'VHS camcorder',text:l=>`The look of a 90s VHS camcorder still: soft resolution, color bleed, scan lines, slight tracking noise, a timestamp in the corner and ${l}. Nostalgic and lo-fi.`},
+ riso:{name:'Risograph print',text:l=>`Printed like a two-color risograph poster, with visible halftone dots, slight misregistration between colors, grainy ink texture and ${l}. Handmade and tactile.`},
+};
+
+/* ---------- people: a quick start for the character (optional) ---------- */
+const PEOPLE=['a young woman in her twenties with a sleek black bob and soft bangs','a young man in his twenties with tousled dark hair and a light stubble',
+ 'a young woman with long wavy chestnut hair and freckles','a young man with a clean buzz cut and sharp cheekbones','a young woman with a high platinum ponytail and bold brows',
+ 'a young woman with shoulder-length copper hair tucked behind her ears','a young man with shoulder-length wavy hair and a silver earring','a young woman with short curly hair and warm brown skin',
+ 'a young man with neat side-parted hair and round glasses','a young woman with long straight black hair and a calm, quiet expression'];
+
+const ASPECTS={'4:5':'vertical','2:3':'vertical','9:16':'tall vertical','1:1':'square','3:2':'horizontal','16:9':'wide horizontal'};
+const GENRES=['stylish urban editorial poster','fashion magazine spread','cinematic campaign poster','art-zine page','film-still collage poster'];
+const DESIGNS=['contemporary graphic design','Swiss grid design','Y2K collage design','minimal Japanese graphic design','brutalist editorial layout'];
+const TYPEW=['experimental magazine typography','bold condensed lettering','delicate serif typography','hand-lettered type'];
+const AVOIDS=['Avoid distorted hands, extra fingers, warped faces, duplicated limbs and misspelled text.','No watermarks, logos, signatures or random gibberish text.','Avoid plastic-looking skin, over-smoothing and heavy AI artifacts.','Keep anatomy natural and proportions realistic.'];
+
+
+let topLevel=false;try{topLevel=window.top===window.self;}catch(e){}
+let DL=null;try{if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>{DL=d||null;}).catch(()=>{});}catch(e){}
+const say=m=>{$('status').textContent=m;};
+/* pt-save:start. Shared: saving a file: through Claude when the page runs inside it, otherwise as a download. Edit dev/shared/pt-save.js, then run `python3 dev/build.py stamp`. */
+async function saveFile(blob,filename){
+  if(DL){try{await DL.save({filename,data:blob});return'Saved.';}catch(err){const c=err&&err.code;if(c==='declined')return'Not saved.';if(c==='rate_limited')return'A save prompt is already open.';if(c==='too_large')return'That file is too big to save here. Try JPG.';
+    if(!topLevel)return'Saving isn’t available here.';}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove();return'Saved to your downloads.';}
+/* pt-save:end */
+
+/* ---------- what you've chosen ---------- */
+const DEF=()=>({v:1,theme:'bluehour',layout:'two',aspect:'4:5',format:'sections',person:'',head:'ELECTRIC BLUE',headAuto:true,sub:'夜のはじまり',subAuto:true,
+  type:'condensed',finish:'8mm',finishAuto:true,textOn:0,keepTheme:false,shots:SHOT_PLAN.two.slice(),secs:{avoid:{on:false}},photoMode:'all'});
+let S=DEF();
+const T=()=>THEMES[S.theme]||THEMES.bluehour,LY=()=>LAYOUTS[S.layout]||LAYOUTS.two,panels=()=>LY().panels;
+const multi=()=>panels().length>1;
+const newSeed=()=>(Math.random()*2147483647)|0;
+/* every part of the prompt, in order */
+function secKeys(){return['intro','layout','character',...panels().map((_,i)=>'panel'+i),'fashion','type','finish','avoid'];}
+function sec(k){if(!S.secs[k])S.secs[k]={};const s=S.secs[k];if(s.on==null)s.on=true;if(s.seed==null)s.seed=newSeed();return s;}
+function shotOf(i){let k=S.shots[i];if(!SHOTS[k]){k=(SHOT_PLAN[S.layout]||[])[i]||'portrait';S.shots[i]=k;}return k;}
+function titleOf(k){if(k==='intro')return'Overview';if(k==='layout')return'LAYOUT & COMPOSITION';if(k==='character')return multi()?'CHARACTER, LIGHTING & ATMOSPHERE':'CHARACTER, SETTING & LIGHT';
+  if(k.startsWith('panel')){const i=+k.slice(5),s=sec(k);return`${panels()[i]||'PANEL'} — ${s.title||SHOTS[shotOf(i)].title}`;}
+  return{fashion:'FASHION STYLING',type:'TYPOGRAPHY & GRAPHIC DESIGN',finish:'FILM TEXTURE & FINISH',avoid:'AVOID'}[k]||k;}
+const langOf=s=>/[぀-ヿ一-鿿]/.test(s)?'Japanese':/[가-힯]/.test(s)?'Korean':/[Ѐ-ӿ]/.test(s)?'Cyrillic':'';
+
+/* the text a part gets when you haven't written your own */
+function gen(k){const r=rnd(sec(k).seed),t=T(),n=panels().length;
+  if(k==='intro')return`A ${pickOf(r,GENRES)} combining ${t.photo}, ${pickOf(r,DESIGNS)}, and ${pickOf(r,TYPEW)}. ${t.mood}`;
+  if(k==='layout')return LY().text({shape:ASPECTS[S.aspect]||'vertical'})+` Aspect ratio ${S.aspect}.`;
+  if(k==='character'){const who=n<2?'':(n===2?(S.layout==='cover'?'Both photographs':'Both panels'):n===3?'All three panels':'All four photographs')+' must feature the exact same character with identical facial features, hairstyle, hair color, body proportions, outfit, accessories, and clothing details.';
+    const me=S.person.trim()?`The character is ${S.person.trim().replace(/\.$/,'')}.`:'';return[[who,me].filter(Boolean).join(' '),pickOf(r,t.scene)+' '+pickOf(r,t.light)].filter(Boolean).join('\n');}
+  if(k.startsWith('panel')){const sh=SHOTS[shotOf(+k.slice(5))],same=multi()?'the exact same character':'the character';
+    return sh.text.replace(/\{same\}/g,same).replace(/\{Same\}/g,cap(same)).replace(/\{at\}/g,t.at||'in').replace(/\{place\}/g,t.place).replace(/\{light\}/g,t.lightShort);}
+  if(k==='fashion'){const st=someOf(r,t.styles,Math.min(4,t.styles.length)),it=someOf(r,t.items,6),pal=someOf(r,t.palette,Math.min(9,t.palette.length));
+    return`Freely explore ${andList(st)} aesthetics. Experiment with silhouettes, layering, and fabrics, incorporating ${andList(it)}.\nA harmonious palette of ${andList(pal)}. ${t.avoid}`;}
+  if(k==='type'){const head=S.head.trim(),sub=S.sub.trim(),ann=pickOf(r,ANNOT),ts=TYPE_STYLES[S.type]||TYPE_STYLES.condensed,lang=langOf(sub);
+    const subLine=sub?`Large vertical ${lang?lang+' ':''}typography reading "${sub}" in ${t.subColor}`:'';
+    if(!head&&!sub)return`No large lettering or headlines. Keep the image clean, with only ${ann}`;
+    if(n<2||S.layout==='cover'){const lines=[];if(head)lines.push(ts.head(head,t.accent));if(sub)lines.push(subLine+', running along one edge of the image.');
+      lines.push('Place the lettering in the open space around the character, never covering the face. Add '+ann);return lines.join('\n');}
+    const ti=clamp(S.textOn|0,0,n-1),tp=panels()[ti].toLowerCase(),others=panels().filter((_,i)=>i!==ti).map(s=>s.toLowerCase()),ot=n===2?'the '+others[0]:'the other panels';
+    const lines=[`All headlines, prominent lettering, and secondary text must remain exclusively on the ${tp}.`];if(head)lines.push(ts.head(head,t.accent));if(sub)lines.push(subLine+`, integrated into the ${tp}'s photographic composition.`);
+    lines.push(`${cap(ot)} must remain visually clean and portrait-focused, featuring only ${ann}`,`No large typography, bold headlines, oversized lettering, or barcode in ${ot}. Keep all decorative elements away from the character's face. Maintain generous negative space and an airy, refined editorial aesthetic.`);
+    return lines.join('\n');}
+  if(k==='finish')return(FINISHES[S.finish]||FINISHES['8mm']).text(t.leak);
+  if(k==='avoid')return someOf(r,AVOIDS,3).join(' ');
+  return'';}
+const textOf=k=>{const s=sec(k);return s.text!=null?s.text:gen(k);};
+
+/* the whole prompt */
+function promptText(){const ks=secKeys().filter(k=>sec(k).on&&textOf(k).trim());
+  if(S.format==='sections')return ks.map(k=>k==='intro'?textOf(k).trim():`[${titleOf(k)}]\n${textOf(k).trim()}`).join('\n');
+  const flat=ks.map(k=>textOf(k).trim().replace(/\s*\n\s*/g,' ')).join(' ');
+  return S.format==='mj'?flat.replace(/ ?Aspect ratio [0-9:]+\./,'')+` --ar ${S.aspect} --style raw`:flat;}
+
+/* ---------- dice ---------- */
+function rollSec(k){const s=sec(k);if(s.locked)return;s.text=null;s.title=null;s.seed=newSeed();
+  if(k.startsWith('panel')){const i=+k.slice(5),used=S.shots.filter((_,j)=>j!==i),pool=Object.keys(SHOTS).filter(x=>!used.includes(x));S.shots[i]=pickOf(Math.random,pool);}
+  if(k==='type'){S.type=pickOf(Math.random,Object.keys(TYPE_STYLES));}
+  if(k==='finish'){S.finish=pickOf(Math.random,Object.keys(FINISHES));S.finishAuto=false;}}
+function themeWords(){const t=T();if(S.headAuto)S.head=pickOf(Math.random,t.heads);if(S.subAuto)S.sub=pickOf(Math.random,t.subs);if(S.finishAuto)S.finish=t.finish;}
+function rollAll(){if(!S.keepTheme)S.theme=pickOf(Math.random,Object.keys(THEMES));S.headAuto=true;S.subAuto=true;S.finishAuto=true;themeWords();
+  secKeys().forEach(rollSec);changed();toast('A fresh mix. Lock any part you like before rolling again.');}
+function setLayout(l){S.layout=l;S.shots=(SHOT_PLAN[l]||['portrait']).slice();S.textOn=0;for(const k of Object.keys(S.secs))if(k.startsWith('panel')&&!S.secs[k].locked)delete S.secs[k];}
+
+/* ---------- the sections on the page ---------- */
+function autosize(ta){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight+2,900)+'px';}
+function renderSecs(){const box=$('secs');box.innerHTML='';
+  for(const k of secKeys()){const s=sec(k),own=s.text!=null,ta=h('textarea',{class:'stext',id:'t-'+k,rows:3,spellcheck:'true','aria-label':titleOf(k)});ta.value=textOf(k);ta.disabled=!s.on;
+    ta.oninput=()=>{s.text=ta.value;autosize(ta);card.classList.add('own');outNow();save();};
+    const on=h('input',{type:'checkbox','aria-label':'Use '+titleOf(k)});on.checked=s.on;on.onchange=()=>{s.on=on.checked;renderSecs();outNow();save();};
+    const ib=(lab,txt,fn,extra)=>h('button',{type:'button',class:'ib'+(extra?' '+extra:''),title:lab,'aria-label':lab+': '+titleOf(k),onclick:fn},txt);
+    const tools=h('span',{class:'stools'});
+    if(own)tools.append(ib('Back to the generated text','↺',()=>{s.text=null;s.title=null;renderSecs();outNow();save();}));
+    tools.append(ib('More detail (AI)','✨',()=>expand(k)),ib(s.locked?'Unlock':'Lock it so the dice leave it alone',s.locked?'🔒':'🔓',()=>{if(!s.locked&&s.text==null)s.text=textOf(k);s.locked=!s.locked;renderSecs();save();},s.locked?'on':''),
+      ib('Roll this part again','🎲',()=>{if(s.locked){toast('Unlock it first.');return;}rollSec(k);changed();}));
+    let pick=null;
+    if(k.startsWith('panel')){const i=+k.slice(5);pick=h('select',{'aria-label':'Shot for '+panels()[i]});Object.entries(SHOTS).forEach(([v,o])=>pick.append(h('option',{value:v},o.title.toLowerCase().replace(/^./,c=>c.toUpperCase()))));pick.value=shotOf(i);
+      pick.onchange=()=>{S.shots[i]=pick.value;s.text=null;s.title=null;changed();};}
+    const card=h('div',{class:'sec'+(s.on?'':' off')+(own?' own':'')+(s.locked?' locked':'')},
+      h('div',{class:'shead'},h('label',{class:'chk'},on),h('b',{},titleOf(k)),pick,h('span',{class:'spacer'}),tools),ta);
+    box.append(card);requestAnimationFrame(()=>autosize(ta));}}
+function outNow(){const t=promptText();$('out').value=t;const w=(t.match(/\S+/g)||[]).length;$('count').textContent=`${w.toLocaleString()} words · ${t.length.toLocaleString()} characters`;$('count2').textContent=`${w.toLocaleString()} words`;}
+function changed(){renderSecs();renderOpts();outNow();save();}
+
+/* ---------- settings ---------- */
+function selF(id,label,opts,val,on){const s=h('select',{id});opts.forEach(([v,l])=>s.append(h('option',{value:v},l)));s.value=val;s.onchange=()=>on(s.value);return h('div',{class:'field'},h('label',{for:id},label),s);}
+function txtF(id,label,val,on,dice,ph){const i=h('input',{type:'text',id,value:val,placeholder:ph||'',autocomplete:'off'});i.oninput=()=>on(i.value);
+  return h('div',{class:'field'},h('label',{for:id},label),h('div',{class:'irow'},i,dice?h('button',{type:'button',class:'ib',title:'Pick one for me','aria-label':'Pick one for me: '+label,onclick:dice},'🎲'):null));}
+function renderOpts(){const b=$('basicsF');b.innerHTML='';
+  b.append(h('div',{class:'row'},h('button',{type:'button',class:'primary',onclick:rollAll},'🎲 Randomize everything')),
+    h('label',{class:'chk'},(()=>{const c=h('input',{type:'checkbox',id:'o-keep'});c.checked=S.keepTheme;c.onchange=()=>{S.keepTheme=c.checked;save();};return c;})(),' Keep the theme when randomizing'),
+    h('p',{class:'help'},'Locked parts never change. Every part has its own dice, and you can type straight into it.'),
+    h('div',{class:'field'},h('label',{for:'o-theme'},'Theme'),h('div',{class:'irow'},(()=>{const s=h('select',{id:'o-theme'});Object.entries(THEMES).forEach(([k,t])=>s.append(h('option',{value:k},t.name)));s.value=S.theme;
+      s.onchange=()=>{S.theme=s.value;themeWords();changed();};return s;})(),h('button',{type:'button',class:'ib',title:'Another theme','aria-label':'Another theme',onclick:()=>{S.theme=pickOf(Math.random,Object.keys(THEMES).filter(k=>k!==S.theme));themeWords();changed();}},'🎲'))),
+    h('p',{class:'help'},'The theme sets the place, the light, the colors, the clothes and the words for any part you haven’t written or locked.'),
+    selF('o-layout','Layout',Object.entries(LAYOUTS).map(([k,l])=>[k,l.name]),S.layout,v=>{setLayout(v);changed();}),
+    segF('o-aspect','Shape',Object.keys(ASPECTS).map(a=>[a,a]),S.aspect,v=>{S.aspect=v;changed();}),
+    txtF('o-person','The character (optional)',S.person,v=>{S.person=v;outNowSoon();},()=>{S.person=pickOf(Math.random,PEOPLE);changed();},'Leave empty to let the AI decide'),
+    txtF('o-head','Headline',S.head,v=>{S.head=v;S.headAuto=false;outNowSoon();},()=>{S.head=pickOf(Math.random,T().heads);S.headAuto=true;changed();},'Leave empty for none'),
+    txtF('o-sub','Second line',S.sub,v=>{S.sub=v;S.subAuto=false;outNowSoon();},()=>{S.sub=pickOf(Math.random,T().subs);S.subAuto=true;changed();},'Any language, or empty'),
+    selF('o-type','Lettering style',Object.entries(TYPE_STYLES).map(([k,v])=>[k,v.name]),S.type,v=>{S.type=v;changed();}));
+  if(multi()&&S.layout!=='cover')b.append(selF('o-texton','Lettering goes on',panels().map((p,i)=>[String(i),cap(p.toLowerCase())]),String(S.textOn|0),v=>{S.textOn=+v;changed();}));
+  b.append(selF('o-finish','Film and finish',Object.entries(FINISHES).map(([k,v])=>[k,v.name]),S.finish,v=>{S.finish=v;S.finishAuto=false;changed();}),
+    segF('o-format','Write it as',[['sections','Sections with headings'],['paragraph','One paragraph'],['mj','Paragraph + --ar']],S.format,v=>{S.format=v;changed();}),
+    h('p',{class:'help'},S.format==='sections'?'Like your example: a short overview, then each part under its own heading.':S.format==='mj'?'One paragraph with the shape added as --ar at the end, for Midjourney.':'Everything in one long paragraph, for generators that ignore headings.'));
+  renderSaved();}
+let ost=0;const outNowSoon=()=>{clearTimeout(ost);ost=setTimeout(()=>{renderSecs();outNow();save();},250);};
+
+/* ---------- saving your prompts ---------- */
+const SKEY='pb-saved';
+const savedList=()=>{try{return JSON.parse(localStorage.getItem(SKEY)||'[]');}catch(e){return[];}};
+const setSaved=a=>{try{localStorage.setItem(SKEY,JSON.stringify(a.slice(0,200)));return true;}catch(e){toast('There’s no room left to keep more prompts here.');return false;}};
+function renderSaved(){const f=$('savedF');f.innerHTML='';const list=savedList(),nm=h('input',{type:'text',id:'o-sname',placeholder:'Name it (optional)',autocomplete:'off'});
+  f.append(h('div',{class:'irow'},nm,h('button',{type:'button',onclick:()=>{const a=savedList();a.unshift({id:rndCode(8),name:nm.value.trim()||T().name+' · '+new Date().toLocaleDateString(),at:Date.now(),S:JSON.parse(JSON.stringify(S)),text:promptText()});if(setSaved(a)){renderSaved();toast('Kept. It’s in the list below.');}}},'Keep this prompt')));
+  if(!list.length){f.append(h('p',{class:'help'},'Prompts you keep stay in this browser, with every setting, so you can carry on from them later.'));return;}
+  const ul=h('div',{class:'slist'});list.forEach((it,i)=>ul.append(h('div',{class:'sitem'},h('div',{class:'sname'},h('b',{},it.name),h('span',{class:'help'},(it.text.match(/\S+/g)||[]).length+' words')),
+    h('button',{type:'button',onclick:()=>{S={...DEF(),...JSON.parse(JSON.stringify(it.S))};changed();toast('Opened “'+it.name+'”.');}},'Open'),
+    h('button',{type:'button',onclick:()=>copyText(it.text)},'Copy'),
+    h('button',{type:'button','aria-label':'Delete '+it.name,onclick:()=>{const a=savedList();a.splice(i,1);setSaved(a);renderSaved();}},'✕'))));
+  f.append(ul);}
+
+/* ---------- copying and saving the text ---------- */
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied. Paste it into your image generator.');}catch(e){const ta=$('out');ta.focus();ta.select();try{document.execCommand('copy');toast('Copied.');}catch(_){toast('Select the text and copy it yourself.');}}}
+$('copyBtn').onclick=()=>copyText(promptText());$('copyTop').onclick=()=>copyText(promptText());
+$('dlBtn').onclick=async()=>{const m=await saveFile(new Blob([promptText()],{type:'text/plain'}),`prompt-${rndCode()}.txt`);say(m);};
+$('shareBtn').onclick=async()=>{try{await navigator.share({text:promptText()});}catch(e){}};
+
+/* ================= the AI: a photo into a prompt, and more detail for any part ================= */
+/* On the website it uses your own API key (the same one Outfit Tags uses, kept only in this browser). Inside Claude it uses your Claude account. */
+const AI=(()=>{const inClaude=!!(window.claude&&typeof window.claude.use==='function');
+  const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
+  const LS={key:'oti.apiKey',provider:'oti.provider',model:'oti.model',baseUrl:'oti.baseUrl',effort:'oti.effort'};
+  $('claudeMode').hidden=!inClaude;$('keyMode').hidden=inClaude;
+  $('aiKey').value=ls(LS.key)||'';$('aiProv').value=ls(LS.provider)||'anthropic';$('aiModel').value=ls(LS.model)||'';$('aiBase').value=ls(LS.baseUrl)||'';$('aiEffort').value=ls(LS.effort)||'medium';
+  const sync=()=>{const p=$('aiProv').value;$('aiBaseW').hidden=p!=='openai';$('aiEffortW').hidden=p!=='anthropic';$('aiModel').placeholder=p==='anthropic'?'claude-opus-5-5':'gpt-4o';};sync();
+  $('aiProv').onchange=()=>{ls(LS.provider,$('aiProv').value);sync();};$('aiModel').onchange=()=>ls(LS.model,$('aiModel').value);$('aiBase').onchange=()=>ls(LS.baseUrl,$('aiBase').value);
+  $('aiKey').onchange=()=>ls(LS.key,$('aiKey').value);$('aiEffort').onchange=()=>ls(LS.effort,$('aiEffort').value);
+  $('aiForget').onclick=()=>{$('aiKey').value='';try{localStorage.removeItem(LS.key);}catch(e){}toast('API key forgotten.');};
+  const st=()=>({provider:$('aiProv').value,apiKey:$('aiKey').value.trim(),model:$('aiModel').value.trim(),baseUrl:$('aiBase').value.trim(),effort:$('aiEffort').value});
+  let sample=null,ctl=null;
+  const claudeReady=inClaude?(async()=>{try{sample=await window.claude.use("sample");}catch(e){sample=null;}return!!sample;})():Promise.resolve(false);
+  async function anthropic({image,prompt,schema}){const s=st(),content=[];if(image)content.push({type:'image',source:{type:'base64',media_type:image.mediaType,data:image.base64}});content.push({type:'text',text:prompt});
+    ctl=new AbortController();
+    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'content-type':'application/json','x-api-key':s.apiKey,'anthropic-version':'2023-06-01','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:s.model||'claude-opus-5-5',max_tokens:16000,fallbacks:'default',output_config:{effort:s.effort,format:{type:'json_schema',schema}},messages:[{role:'user',content}]})});
+    const data=await res.json().catch(()=>({}));
+    if(res.status===401)throw new Error('the API key was rejected. Check it in AI connection');
+    if(!res.ok)throw new Error(`Anthropic ${res.status}: ${data.error&&data.error.message||res.statusText}`);
+    if(data.stop_reason==='refusal')throw new Error('Claude declined this request');
+    if(data.stop_reason==='max_tokens')throw new Error('the answer was cut off. Try again');
+    return JSON.parse((data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join(''));}
+  async function openai({image,prompt,schema}){const s=st(),base=(s.baseUrl||'https://api.openai.com/v1').replace(/\/+$/,''),content=[];if(image)content.push({type:'image_url',image_url:{url:image.dataUrl}});content.push({type:'text',text:prompt+'\nRespond with JSON only.'});
+    const body={model:s.model||'gpt-4o',max_tokens:6000,response_format:{type:'json_schema',json_schema:{name:'prompt',schema,strict:false}},messages:[{role:'user',content}]},headers={'content-type':'application/json'};if(s.apiKey)headers.authorization='Bearer '+s.apiKey;
+    ctl=new AbortController();let res=await fetch(base+'/chat/completions',{method:'POST',signal:ctl.signal,headers,body:JSON.stringify(body)}),data=await res.json().catch(()=>({}));
+    if(!res.ok&&/response_format|json_schema/i.test(data.error&&data.error.message||'')){body.response_format={type:'json_object'};res=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify(body)});data=await res.json().catch(()=>({}));}
+    if(!res.ok)throw new Error(`${base} ${res.status}: ${data.error&&data.error.message||res.statusText}`);
+    const m=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'').match(/\{[\s\S]*\}/);if(!m)throw new Error('no answer came back. Try again');return JSON.parse(m[0]);}
+  async function viaClaude({image,prompt,schema}){ctl=new AbortController();const opts={modelTier:$('aiTier').value,signal:ctl.signal,cache:false};if(image)opts.images=image.blob;
+    try{return await sample.json(prompt+'\n\nReply with ONLY one JSON object, no prose and no code fence, matching this JSON schema exactly (every required key present):\n'+JSON.stringify(schema),opts);}
+    catch(e){const c=e&&e.code;throw new Error({not_granted:'you didn’t allow this page to use Claude. Reload to be asked again',rate_limited:'a usage limit was reached. Wait a bit and try again',refused:'Claude declined this request',cancelled:'stopped'}[c]||(e&&e.message)||'it didn’t work');}}
+  return{inClaude,ready:async()=>inClaude?claudeReady:(st().provider==='openai'||!!st().apiKey),
+    ask:a=>inClaude?viaClaude(a):st().provider==='anthropic'?anthropic(a):openai(a),stop:()=>{if(ctl)ctl.abort();}};})();
+$('aiStop').onclick=()=>AI.stop();
+let aiBusy=false;
+async function aiRun(msg,fn){if(aiBusy)return;if(!await AI.ready()){toast(AI.inClaude?'Claude isn’t available in this view.':'Add an API key in AI connection first.');openSec('AI connection');return;}
+  aiBusy=true;$('aiStop').hidden=false;$('aiStatus').textContent=msg;document.body.classList.add('aiwait');
+  try{await fn();$('aiStatus').textContent='';}catch(e){$('aiStatus').textContent=e&&e.name==='AbortError'?'Stopped.':'That didn’t work: '+(e&&e.message||e)+'.';}
+  finally{aiBusy=false;$('aiStop').hidden=true;document.body.classList.remove('aiwait');}}
+function openSec(name){const b=[...document.querySelectorAll('.fold')].find(x=>x.textContent.trim()===name);if(b&&b.getAttribute('aria-expanded')!=='true')b.click();}
+
+/* how detailed the answers should be: your own example, trimmed */
+const STYLE_EXAMPLE=`A stylish urban editorial poster combining blue hour street photography, contemporary graphic design, and experimental magazine typography. Cool, cinematic, atmospheric, and visually dynamic.
+[CHARACTER, LIGHTING & ATMOSPHERE] An urban street just after sunset, beneath a deep cobalt-blue twilight sky. Illuminated building windows, reflective glass surfaces, cool-toned pavement, distant city lights, and subtle streetlights. Blue twilight reflections shimmer across glass buildings, contrasted with soft warm amber window lights. Cool ambient light creates delicate blue rim lighting across the character's face, shoulders, and hair.
+[FASHION STYLING] Freely explore contemporary urban fashion aesthetics, combining cool urban streetwear, soft city casual, and minimalist editorial styling. Experiment with silhouettes, layering, and fabrics, incorporating oversized leather jackets, denim, pale blue knitwear, crisp shirts, silver accessories, and wide-leg trousers. A harmonious palette of black, cobalt blue, midnight navy, ice blue, ivory, and muted silver.
+[FILM TEXTURE & FINISH] Authentic old analog 8mm film footage with a nostalgic, cinematic atmosphere. Subtle film grain, organic texture, gentle motion blur, soft optical diffusion, and natural cool blue light leaks.`;
+const RULES='Write rich, concrete, vivid prompt prose like the example: name colors, fabrics, materials, light, camera and mood. Describe any person only by what can be seen (hair, build, styling, expression, apparent age range); never name or try to identify a real person. Plain prose only: no headings, no bullet points, no markdown.';
+const PHOTO_SCHEMA={type:'object',additionalProperties:false,required:['intro','layout','character','scene','shot_title','shot','fashion','palette','typography','finish'],properties:{
+  intro:{type:'string',description:'One or two sentences: the overall kind of image, its visual style and its mood'},
+  layout:{type:'string',description:'The framing and composition of the whole image, including its shape'},
+  character:{type:'string',description:'The person or people: visible appearance, hair, build, expression. Empty if there is nobody'},
+  scene:{type:'string',description:'The setting, lighting and atmosphere in detail'},
+  shot_title:{type:'string',description:'Two to four words in capitals naming the main shot, like EDITORIAL PORTRAIT'},
+  shot:{type:'string',description:'The pose, camera angle, lens feel, focus and what is in frame'},
+  fashion:{type:'string',description:'The outfit in great detail: every garment, fabric, fit, layer, accessory and shoes'},
+  palette:{type:'string',description:'One sentence: a harmonious palette of the main colors, and what to avoid'},
+  typography:{type:'string',description:'Any text or graphic design, quoting text exactly. If there is none, say the image has no typography'},
+  finish:{type:'string',description:'The photographic finish: film or digital look, grain, color grading, light leaks, texture'}}};
+const MODES={all:'Cover everything about the picture in full detail: style, layout, the person, setting and light, pose and framing, outfit, colors, any text or graphics, and the photographic finish.',
+  outfit:'Concentrate on the outfit: describe every garment, fabric, fit, layer, accessory, shoes and color in great detail so it can be recreated closely. Keep the other fields short.',
+  mood:'Concentrate on the mood: the setting, light, atmosphere, color grading and photographic finish, in great detail. Keep the person and outfit fields short.'};
+let PHOTO=null;
+async function fromPhoto(){if(!PHOTO){toast('Choose a photo first.');return;}const mode=S.photoMode||'all';
+  await aiRun('Reading the photo…',async()=>{
+    const j=await AI.ask({image:PHOTO,schema:PHOTO_SCHEMA,prompt:`You write long, detailed prompts for AI image generators. Study the attached picture and write prompt sections that would make an image generator create something very similar.\n${MODES[mode]}\n${RULES}\nExample of the style and level of detail:\n${STYLE_EXAMPLE}`});
+    const put=(k,t)=>{if(!t||!String(t).trim())return;const s=sec(k);if(s.locked)return;s.text=String(t).trim();s.on=true;};
+    if(mode==='all'){setLayout('single');put('intro',j.intro);put('layout',j.layout);put('character',[j.character,j.scene].filter(Boolean).join('\n'));put('panel0',j.shot);if(j.shot_title)sec('panel0').title=String(j.shot_title).toUpperCase().slice(0,40);
+      put('fashion',[j.fashion,j.palette].filter(Boolean).join('\n'));put('type',j.typography);put('finish',j.finish);}
+    else if(mode==='outfit')put('fashion',[j.fashion,j.palette].filter(Boolean).join('\n'));
+    else{put('intro',j.intro);put('character',[gen('character').split('\n')[0]&&multi()?gen('character').split('\n')[0]:'',j.scene].filter(Boolean).join('\n'));put('finish',j.finish);}
+    changed();toast(mode==='outfit'?'The outfit is in Fashion styling. Roll or edit anything else.':'Done. The parts it wrote are marked, and you can roll or edit any of them.');});}
+async function expand(k){const s=sec(k),cur=textOf(k);if(s.locked){toast('Unlock it first.');return;}
+  await aiRun('Adding detail to '+titleOf(k).toLowerCase()+'…',async()=>{
+    const j=await AI.ask({schema:{type:'object',additionalProperties:false,required:['text'],properties:{text:{type:'string'}}},
+      prompt:`You improve prompts for AI image generators. Rewrite the section below so it is about one and a half to two times as long, more vivid and more specific, keeping every existing detail and its purpose. If it has two short paragraphs, keep two. ${RULES}\nSection: ${titleOf(k)}\nThe rest of the prompt, for context:\n${promptText()}\n\nSection to rewrite:\n${cur}`});
+    if(j&&j.text){s.text=String(j.text).trim();changed();}});}
+
+/* ---------- the photo for "From a photo" ---------- */
+async function setPhoto(f){if(!f||!/^image\//.test(f.type||'')&&!/\.(png|jpe?g|webp|gif|avif|heic)$/i.test(f.name||'')){toast('That isn’t a picture.');return;}
+  let im=null;try{im=await createImageBitmap(f);}catch(e){im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=URL.createObjectURL(f);});}
+  if(!im){toast('That picture couldn’t be opened. Try JPG or PNG.');return;}
+  const k=Math.min(1,1568/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9)),dataUrl=c.toDataURL('image/jpeg',.9);PHOTO={blob,dataUrl,base64:dataUrl.split(',')[1],mediaType:'image/jpeg'};
+  $('pthumb').src=dataUrl;$('pthumb').hidden=false;$('pname').textContent=f.name||'Your photo';$('pread').disabled=false;}
+['ppick'].forEach(id=>$(id).onchange=e=>{setPhoto(e.target.files[0]);e.target.value='';});
+$('pread').onclick=fromPhoto;
+document.addEventListener('paste',e=>{if(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName))return;const f=[...(e.clipboardData&&e.clipboardData.files)||[]].find(x=>/^image\//.test(x.type));if(f){setPhoto(f);openSec('From a photo');}});
+const dz=$('pdrop');['dragenter','dragover'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('drop');}));['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('drop');}));
+dz.addEventListener('drop',e=>{if(e.dataTransfer&&e.dataTransfer.files.length)setPhoto(e.dataTransfer.files[0]);});
+function renderPhotoMode(){const m=$('pmode');m.innerHTML='';m.append(segF('o-pmode','What to take from it',[['all','Everything'],['outfit','Just the outfit'],['mood','Just the mood and light']],S.photoMode||'all',v=>{S.photoMode=v;renderPhotoMode();save();}));}
+
+/* ---------- keeping your work ---------- */
+const KEY='pb-state';let saveT=0,restored=false;
+function writeState(){if(!restored)return Promise.resolve();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}return Promise.resolve();}
+function save(){clearTimeout(saveT);saveT=setTimeout(writeState,400);PTUNDO.note();}
+function flushAutosave(){clearTimeout(saveT);return writeState();}
+function restore(){try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&typeof o==='object')S={...DEF(),...o,secs:o.secs||{}};}catch(e){}restored=true;}
+
+/* ================= passing files between tools, and from your gallery's Share menu (installed app only) ================= */
+/* pt-handoff:start. Shared: passing files between tools, and from the Share menu. Edit dev/shared/pt-handoff.js, then run `python3 dev/build.py stamp`. */
+/* ================= passing files between tools, and from your gallery's Share menu (installed app only) ================= */
+const HANDOFF={name:'pt-handoff',
+  ok(){try{return window.top===window.self&&'caches' in window;}catch(e){return false;}},
+  async put(files){const c=await caches.open(this.name);for(const k of await c.keys())await c.delete(k);let i=0;
+    for(const f of files)await c.put(new Request(`handoff/${Date.now()}-${i++}`),new Response(f,{headers:{'content-type':f.type||'application/octet-stream','x-name':encodeURIComponent(f.name||'file')}}));},
+  async take(){if(!this.ok()||!/[?&]handoff\b/.test(location.search))return[];const out=[];
+    try{const c=await caches.open(this.name);for(const k of await c.keys()){const r=await c.match(k);if(r){const b=await r.blob();out.push(new File([b],decodeURIComponent(r.headers.get('x-name')||'file'),{type:b.type||r.headers.get('content-type')||''}));}await c.delete(k);}}catch(e){}
+    try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}return out;},
+  async send(files,page){try{await this.put(files);}catch(e){toast('Couldn’t pass it along. Save it and add it there instead.');return;}
+    try{await Promise.race([flushAutosave(),new Promise(r=>setTimeout(r,1500))]);}catch(e){}location.href=page+'?handoff=1';}};
+/* pt-handoff:end */
+async function handoffIn(){const fs=(await HANDOFF.take()).filter(f=>/^image\//.test(f.type));if(!fs.length)return;await setPhoto(fs[0]);openSec('From a photo');toast('Your photo is in. Press ✨ to write a prompt from it.');}
+/* ================= switching tools ================= */
+(function(){
+  const ART={'photo-frame-studio.html':'https://claude.ai/artifact/BTFF4oB7m8EHQMWNwCo2Uw','photo-splitter.html':'https://claude.ai/artifact/ENVcKXEpCdopL6rRfj1fT9','chat-reel.html':'https://claude.ai/artifact/Tzehgnj1qjBYtpZ6oxKAhG','metadata-scrubber.html':'https://claude.ai/artifact/8kwiNFdeFAR3uZ8NTzKVnX','watermark.html':'https://claude.ai/artifact/KY6NSnRSjL5vHT5tjTEZeu','logo-stamp.html':'https://claude.ai/artifact/2Yh6Fzeu5NreCt2QK42NRw','glitch-filter.html':'https://claude.ai/artifact/6BsRKvUZd7igd3rSDzzSTu','double-exposure.html':'https://claude.ai/artifact/RA4aWcy5aKKU527QE8vrFS','duotone.html':'https://claude.ai/artifact/LzJns4RqNHN6K98Pm8QpXX','light-leaks.html':'https://claude.ai/artifact/8hBfKBtiuFV1HJUqDeXJo1','tilt-shift.html':'https://claude.ai/artifact/7speobEVSoD4jTsFzp377n','particle-overlay.html':'https://claude.ai/artifact/6nkwzjmZrE5K8WAxCmADmR','reveal.html':'https://claude.ai/artifact/9QbHP5R5XowVMh1KMSiZtF','layer-reveal.html':'https://claude.ai/artifact/1ED1atdmE6Xwkr6g6YXxyH','jigsaw-puzzle.html':'https://claude.ai/artifact/DgQainthxf2euETN4TuHDc','caption-maker.html':'https://claude.ai/artifact/5E6VdnrgfSVCytQtsQUNVc','background-remover.html':'https://claude.ai/artifact/FzXZ8jMRnT8kFRFXS4G3wF','video-layers.html':'https://claude.ai/artifact/HMnHFrAaDUyaiSg7H8uxwN','delivery-reel.html':'https://claude.ai/artifact/4XzpUcdVZdRCviwGjyvTNQ','live-stream.html':'https://claude.ai/artifact/AbALQMhvHcXwMA7Kk2CThw','visual-novel.html':'https://claude.ai/artifact/GUKwPgmd3o8tZarDH4ygRx','motion-comic.html':'https://claude.ai/artifact/QA3g3sR3Jy4etrFoq8rNBD','outfit-tags.html':'https://claude.ai/artifact/3GUgfTcEMSDbgj5TMVuARd','sfx-maker.html':'https://claude.ai/artifact/REzZEE49rDGsJvLMiHU94S','effect-lines.html':'https://claude.ai/artifact/VjVk1Y38uReCEXRQm4Pkmo','panel-layouts.html':'https://claude.ai/artifact/RW5tZaV6fYwPoei7bXPpkh','bubble-maker.html':'https://claude.ai/artifact/QFhAdXvekc5mfPs9ynJyKX','workout-card.html':'https://claude.ai/artifact/C4EQHPBt22fWpHAazi8gkd','prompt-builder.html':'https://claude.ai/artifact/LJCNzco5afAT4wsnWJtF37'};
+  document.querySelectorAll('.switch a').forEach(a=>{
+    if(a.getAttribute('aria-current')){a.addEventListener('click',e=>e.preventDefault());return;}
+    if(!topLevel){const u=ART[a.getAttribute('href')];if(u&&u.startsWith('https:')){a.href=u;a.target='_blank';a.rel='noopener';}return;}
+    a.addEventListener('click',async e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return;e.preventDefault();try{await Promise.race([flushAutosave(),new Promise(r=>setTimeout(r,1500))]);}catch(err){}location.href=a.href;});
+  });
+  addEventListener('pagehide',()=>{try{flushAutosave();}catch(e){}});
+})();
+
+/* ================= boot ================= */
+restore();
+$('shareBtn').hidden=!(topLevel&&navigator.share);
+renderPhotoMode();renderOpts();renderSecs();outNow();
+PTUNDO.init({get:()=>S,set:s=>{S={...DEF(),...s};changed();}});
+handoffIn();
+</script>
+
+</body>
+</html>

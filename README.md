@@ -4,7 +4,7 @@ A small set of personal browser tools for dressing up photos, making short video
 
 **Open it:** https://latieros.github.io/Photo-Tools-Personal/
 
-- **Everything runs in your browser.** Photos, videos and sounds never leave your device, and nothing is uploaded anywhere. The one exception is [Outfit Tags](#outfit-tags), which sends the photo you pick to an AI model so it can read the outfit.
+- **Everything runs in your browser.** Photos, videos and sounds never leave your device, and nothing is uploaded anywhere. The exceptions are [Outfit Tags](#outfit-tags), which sends the photo you pick to an AI model so it can read the outfit, and the ✨ buttons in [Prompt Builder](#prompt-builder), which send your photo or prompt text to an AI model when you press them.
 - **Your work is kept automatically.** Each tool saves its work in the browser (videos and photos included), so you can close the page or switch tools and pick up where you left off.
 - **It works offline.** Install it as an app on your phone or computer and it runs without internet.
 - **Share straight from your gallery.** On Android, once the app is installed, it shows up in the Share menu for photos, videos and sounds. Pick it, then pick the tool.
@@ -42,6 +42,7 @@ A small set of personal browser tools for dressing up photos, making short video
 | [Motion Comic](#motion-comic) | Panels pop in, then their bubbles, with sound words, speed lines, cut-ins and page turns. Scrolls like a webtoon or turns pages like a book. |
 | [Outfit Tags](#outfit-tags) | Reads the outfit in a photo or a piece of anime art and turns it into Danbooru tags or prompts for AI image generators, with characters, series and named outfits. Sends the photo to an AI model to read it. |
 | [Workout Card](#workout-card) | A running-app style card on your photo: distance, pace, time, speed, elevation, heart rate, calories, cadence and steps, a made-up or hand-drawn route, and heart rate, elevation and splits graphs. Save the photo, or the card alone to put on a video. |
+| [Prompt Builder](#prompt-builder) | Builds long, detailed prompts for AI images in parts (overview, layout, character and light, each panel, fashion, lettering, film finish), from twelve themes and six layouts. Roll the dice on any part or all of them, lock what you like, type into any part, or let an AI write the parts from a photo. |
 
 **Undo and redo** sit next to the name in Glitch Filter, Workout Card, Photo Frame Studio, Chat Reel, Delivery Reel, Live Stream, Motion Comic and Visual Novel (and in the tools that already had their own), with Ctrl+Z and Ctrl+Shift+Z (⌘Z and ⌘⇧Z on a Mac). Quick bursts of changes, like dragging a slider, count as one step. When a new version of Photo Tools arrives while a page is open, a note offers to reload; your work is saved first.
 
@@ -1064,6 +1065,17 @@ Puts a card like the ones running and cycling apps share on your photo. Everythi
 
 ---
 
+## Prompt Builder
+
+Builds long, detailed prompts for AI image generators, part by part, in the style of a magazine-poster brief.
+
+- **Parts:** an overview, layout and composition, the character with the setting and light, one part per panel, fashion styling with a color palette, typography and graphic design, film texture and finish, and an optional list of things to avoid. Each part can be turned off, rolled again with its own 🎲, locked 🔒 so nothing changes it, or typed into; parts you've written are marked and can go back to the generated text with ↺.
+- **Basics:** twelve themes (blue hour city, golden hour seaside, neon rain night, spring blossoms, snowy winter evening, desert road trip, rainy café, Y2K summer pool, autumn forest, studio flash, 90s mall, rooftop sunset) that set the place, light, colors, clothes and words; six layouts (one picture, two side by side, two stacked, three panels, a four-photo grid, a magazine cover) with a shot for each panel; the shape (4:5 to 16:9); an optional description of the character; a headline and a second line in any language; the lettering style and which panel it goes on; and the film finish. **Randomize everything** rolls every unlocked part, with the theme kept if you like.
+- **Write it as:** sections with headings, one paragraph, or one paragraph with `--ar` for Midjourney. Copy it, save it as a text file, or keep it in **My prompts** with all its settings.
+- **From a photo:** choose, drop or paste a picture and let an AI write the parts from it: everything, just the outfit, or just the mood and light. ✨ on any part asks the AI for more detail. On the website this uses your own API key (Anthropic, or any OpenAI-compatible service), kept only in this browser and shared with Outfit Tags; inside Claude it uses your Claude account. The AI describes people only by what it sees and never names them.
+
+---
+
 ## Faster video saving
 
 Every tool that saves videos encodes them straight into a WebM or MP4 file where the browser can (Chrome, Edge and other recent browsers), as fast as your computer allows, instead of recording them while they play. Sound effects, music and voices are mixed offline and added the same way. MP4 with sound needs an AAC encoder (Chrome and Edge on Windows and Mac have one). Video Layers, Photo Frame Studio and Background Remover step through your own videos frame by frame and add their sound from the files. Older browsers, MP4 with sound where there's no AAC encoder, reels whose sound comes from a video clip, Video Layers projects whose sound layers play faster, slower, loop or freeze, and see-through Background Remover videos still record as they play, as before.
@@ -1155,6 +1167,7 @@ Open each tool once while you're online so everything, fonts included, is saved 
 | `live-stream.html` | Live Stream |
 | `outfit-tags.html` | Outfit Tags (built from the Outfit-Idenitfy repository) |
 | `workout-card.html` | Workout Card |
+| `prompt-builder.html` | Prompt Builder |
 | `manifest.webmanifest` | App name, icons, shortcuts and the Share menu entry for installing |
 | `sw.js` | Offline support: keeps the tools and fonts on your device, and receives files shared from other apps |
 | `icons/` | App icons |

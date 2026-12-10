@@ -128,6 +128,7 @@ const TOOLS=[
   {page:'video-layers.html',name:'Video Layers',does:'Use it in a video with text, music and other layers.',kinds:['image','video','audio']},
   {page:'outfit-tags.html',name:'Outfit Tags',does:'Read the outfit and turn it into tags or prompts for anime art. Sends the photo to an AI model.',kinds:['image']},
   {page:'workout-card.html',name:'Workout Card',does:'Put a running-app style card on it: distance, pace, heart rate and a route map.',kinds:['image']},
+  {page:'prompt-builder.html',name:'Prompt Builder',does:'Turn it into a long, detailed prompt for AI images. Sends the photo to an AI model.',kinds:['image']},
   {page:'chat-reel.html',name:'Chat Reel',does:'Add photos and videos to a chat as your messages, or use a sound for them.',kinds:['image','video','audio']}];
 const WORD={image:['photo','photos'],video:['video','videos'],audio:['sound','sounds'],other:['file','files']};
 const kindOf=f=>/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|avif|bmp|heic|heif)$/i.test(f.name)?'image':/^video\//.test(f.type)||/\.(mp4|mov|m4v|webm|mkv|3gp)$/i.test(f.name)?'video':/^audio\//.test(f.type)||/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(f.name)?'audio':'other';

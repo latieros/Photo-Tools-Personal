@@ -219,11 +219,14 @@ canvas#cv{background:#000}
 .trrow .dur{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex:1 1 120px}
 .trrow .dur input{flex:1;accent-color:var(--accent);min-width:60px}
 .trrow .ib,.ib{padding:7px 9px}
+.labrow{display:flex;gap:6px;align-items:center}
+.labrow input[type=number]{width:5.2em;flex:none;font:15px/1.35 var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.sub{font:600 12px/1.2 var(--f-body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:6px 0 -6px}
 .player{display:flex;align-items:center;gap:10px}
 .player input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
 .player .time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);white-space:nowrap}
 #playBtn{width:44px;height:44px;justify-content:center;border-radius:50%;padding:0;font-size:16px;flex:none}
-@media (max-width:900px){select{font-size:16px}.clip .trim{grid-template-columns:1fr}.trrow{margin-left:18px}.player .time{font-size:12px}}
+@media (max-width:900px){select,.labrow input[type=number]{font-size:16px}.clip .trim{grid-template-columns:1fr}.trrow{margin-left:18px}.player .time{font-size:12px}}
 </style>
 
 </head>
@@ -518,12 +521,12 @@ const OSDFONT='"VT323", ui-monospace, "SF Mono", Menlo, monospace';
 /* ---------- the transitions. Each one runs over its length d with u going 0 → 1: A is the clip that ends, B the one that starts.
    fa: when A's sound fades out, fb: when B's sound fades in (as parts of u). label: the on-screen text an old TV or tape deck shows ---------- */
 const TR={
-  channel:{name:'Channel change',g:'tv',d:1,fa:[.36,.4],fb:[.6,.64],label:w=>'CH '+String(w.ch).padStart(2,'0'),lpos:'tr',lcol:'#7CFF6B',lfrom:.55,
+  channel:{name:'Channel change',g:'tv',d:1,fa:[.36,.4],fb:[.6,.64],label:w=>chLabel(w.ch),lpos:'tr',lcol:'#7CFF6B',lfrom:.55,
     draw(g,A,B,u,W,H,k){if(u<.38){const p=u/.38;g.fillStyle='#000';g.fillRect(0,0,W,H);shear(g,A,W,H,W*.05*p*p,k.f);drawNoise(g,W,H,k.f,.75*p*p);
         if(k.f%2){g.fillStyle=`rgba(255,255,255,${.12*p})`;g.fillRect(0,0,W,H);}}
       else if(u<.62){drawNoise(g,W,H,k.f,1);const y=(u-.38)/.24*H*1.4-H*.2;g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,y,W,H*.18);}
       else{const p=(u-.62)/.38,e=1-Math.pow(1-p,3);rollDraw(g,B,(1-e)*H*.9,W,H);drawNoise(g,W,H,k.f,.55*(1-p)*(1-p));}}},
-  tape:{name:'Tape change',g:'tv',d:2,fa:[.2,.24],fb:[.7,.76],label:w=>w.end?'STOP ■':'PLAY ▶',lpos:'tl',lcol:'#FFFFFF',lfrom:.45,lend:.3,
+  tape:{name:'Tape change',g:'tv',d:2,fa:[.2,.24],fb:[.7,.76],label:w=>w.end?LB('stop'):LB('play'),lpos:'tl',lcol:'#FFFFFF',lfrom:.45,lend:.3,
     draw(g,A,B,u,W,H,k){if(u<.22)vhsBad(g,A,W,H,k.f,.15+.85*u/.22);
       else if(u<.3){drawNoise(g,W,H,k.f,1);g.fillStyle='rgba(0,0,0,.45)';g.fillRect(0,0,W,H);}
       else if(u<.7){g.fillStyle='#1B2BC9';g.fillRect(0,0,W,H);}
@@ -540,14 +543,14 @@ const TR={
   nosignal:{name:'No signal',g:'tv',d:2,fa:[.16,.22],fb:[.84,.9],
     draw(g,A,B,u,W,H,k){if(u<.16){g.drawImage(A,0,0);drawNoise(g,W,H,k.f,u/.16*.8);}
       else if(u<.24||(u>=.82&&u<.88))drawNoise(g,W,H,k.f,1);
-      else if(u<.82){colorBars(g,W,H);const fs=Math.round(H*.08);g.font=`${fs}px ${OSDFONT}`;const tw=g.measureText('NO SIGNAL').width;
-        g.fillStyle='#000';g.fillRect(W/2-tw/2-fs*.6,H*.36-fs*.7,tw+fs*1.2,fs*1.4);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText('NO SIGNAL',W/2,H*.36);}
+      else if(u<.82){colorBars(g,W,H);const tx=LB('nosig').trim();if(tx){const fs=Math.round(H*.08*LSIZE[S.lsize]);g.font=`${fs}px ${OSDFONT}`;const tw=Math.min(W*.9,g.measureText(tx).width);
+        g.fillStyle='#000';g.fillRect(W/2-tw/2-fs*.6,H*.36-fs*.7,tw+fs*1.2,fs*1.4);g.fillStyle=S.lcol==='classic'?'#fff':LCOLS[S.lcol];g.textAlign='center';g.textBaseline='middle';g.fillText(tx,W/2,H*.36,W*.9);}}
       else{g.drawImage(B,0,0);drawNoise(g,W,H,k.f,(1-(u-.88)/.12)*.8);}}},
   roll:{name:'Rolling picture',g:'tv',d:1,fa:[.1,.5],fb:[.5,.9],
     draw(g,A,B,u,W,H,k){const bar=H*.08,off=ease(u)*(H+bar);g.fillStyle='#000';g.fillRect(0,0,W,H);g.drawImage(A,0,-off);g.drawImage(B,0,H+bar-off);drawNoise(g,W,H,k.f,.18*Math.sin(Math.PI*u));}},
   tracking:{name:'Tape tracking',g:'tv',d:1.2,fa:[0,1],fb:[0,1],
     draw(g,A,B,u,W,H,k){const t=tmp(3,W,H),tg=t.getContext('2d');tg.globalAlpha=1;tg.drawImage(A,0,0);tg.globalAlpha=sm(.25,.75,u);tg.drawImage(B,0,0);tg.globalAlpha=1;vhsBad(g,t,W,H,k.f,.9*Math.sin(Math.PI*u));}},
-  pause:{name:'Paused tape',g:'tv',d:1.6,freezeA:true,fa:[0,.04],fb:[.8,.86],label:()=>'II PAUSE',lpos:'tl',lcol:'#FFFFFF',lfrom:.02,lto:.72,
+  pause:{name:'Paused tape',g:'tv',d:1.6,freezeA:true,fa:[0,.04],fb:[.8,.86],label:()=>LB('pause'),lpos:'tl',lcol:'#FFFFFF',lfrom:.02,lto:.72,
     draw(g,A,B,u,W,H,k){if(u<.72){const r=rnd(k.f*31+5);g.fillStyle='#000';g.fillRect(0,0,W,H);g.drawImage(A,0,(r()-.5)*H*.006);
         noiseBand(g,A,W,H,k.f,H*(.27+.008*Math.sin(k.f*.7)),H*.025);noiseBand(g,A,W,H,k.f+3,H*(.77+.008*Math.cos(k.f*.5)),H*.03);}
       else if(u<.8)vhsBad(g,A,W,H,k.f,1);else vhsBad(g,B,W,H,k.f,Math.pow(1-(u-.8)/.2,2));}},
@@ -607,8 +610,13 @@ function glowDot(g,W,H,r,a){g.save();g.globalAlpha=a;g.shadowColor='rgba(190,220
 function colorBars(g,W,H){const bw=W/7,top=['#c0c0c0','#c0c000','#00c0c0','#00c000','#c000c0','#c00000','#0000c0'],mid=['#0000c0','#131313','#c000c0','#131313','#00c0c0','#131313','#c0c0c0'];
   top.forEach((c,i)=>{g.fillStyle=c;g.fillRect(Math.floor(i*bw),0,Math.ceil(bw)+1,H*.67);});mid.forEach((c,i)=>{g.fillStyle=c;g.fillRect(Math.floor(i*bw),H*.67,Math.ceil(bw)+1,H*.08);});
   [['#00214c',0,1.25],['#ffffff',1.25,2.5],['#32006a',2.5,3.75],['#131313',3.75,7]].forEach(([c,a,b])=>{g.fillStyle=c;g.fillRect(Math.floor(a*bw),H*.75,Math.ceil((b-a)*bw)+1,H*.25);});}
-function osd(g,W,H,text,pos,col){const fs=Math.max(12,Math.round(H*.075)),pad=Math.round(H*.07);g.save();g.font=`${fs}px ${OSDFONT}`;g.textBaseline='top';g.textAlign=pos==='tr'?'right':'left';
-  const x=pos==='tr'?W-pad:pad,o=Math.max(1,Math.round(fs/16));g.fillStyle='rgba(0,0,0,.8)';g.fillText(text,x+o,pad+o);g.fillStyle=col;g.fillText(text,x,pad);g.restore();}
+function osd(g,W,H,text,pos,col){text=String(text||'');if(!text.trim())return;if(S.lcol!=='classic')col=LCOLS[S.lcol]||col;const fs=Math.max(12,Math.round(H*.075*(LSIZE[S.lsize]||1))),pad=Math.round(H*.07);g.save();g.font=`${fs}px ${OSDFONT}`;g.textBaseline='top';g.textAlign=pos==='tr'?'right':'left';
+  const x=pos==='tr'?W-pad:pad,o=Math.max(1,Math.round(fs/16));g.fillStyle='rgba(0,0,0,.8)';g.fillText(text,x+o,pad+o,W-pad*2);g.fillStyle=col;g.fillText(text,x,pad,W-pad*2);g.restore();}
+/* the words an old TV or tape deck puts on the screen, as you set them */
+const LABDEF={ch:'CH {n}',ch0:3,play:'PLAY ▶',pause:'II PAUSE',stop:'STOP ■',nosig:'NO SIGNAL',rec:'REC'};
+const LB=k=>{const v=S.lab&&S.lab[k];return v==null?LABDEF[k]:String(v);};
+const chLabel=n=>{const t=LB('ch'),num=String(n).padStart(2,'0');return /\{n\}/.test(t)?t.replace(/\{n\}/g,num):t;};
+const LCOLS={classic:'',white:'#FFFFFF',green:'#7CFF6B',yellow:'#FFE45C',cyan:'#6EF2FF',orange:'#FFB347'},LSIZE={s:.75,m:1,l:1.3};
 
 /* ---------- the look over the whole video ---------- */
 let LBUF=null;const SLP=new WeakMap();
@@ -627,7 +635,7 @@ function lookPass(g,W,H,f,t){const L=S.look;if(L==='none')return;const vhs=L==='
     g.moveTo(rr,0);g.arcTo(W,0,W,H,rr);g.arcTo(W,H,0,H,rr);g.arcTo(0,H,0,0,rr);g.arcTo(0,0,W,0,rr);g.closePath();g.fill('evenodd');}
   if(vhs)vignette(g,W,H,.25);
   if(L==='cam'){const fs=Math.max(12,Math.round(H*.06)),pad=Math.round(H*.06);g.save();g.font=`${fs}px ${OSDFONT}`;g.textBaseline='top';g.fillStyle='rgba(0,0,0,.7)';
-    g.fillText('REC',pad+fs*.9+2,pad+2);g.fillStyle='#fff';g.fillText('REC',pad+fs*.9,pad);if(Math.floor(t*1.6)%2===0){g.fillStyle='#ff2a2a';g.beginPath();g.arc(pad+fs*.35,pad+fs*.45,fs*.28,0,TAU);g.fill();}
+    const rec=LB('rec');g.fillText(rec,pad+fs*.9+2,pad+2);g.fillStyle='#fff';g.fillText(rec,pad+fs*.9,pad);if(Math.floor(t*1.6)%2===0){g.fillStyle='#ff2a2a';g.beginPath();g.arc(pad+fs*.35,pad+fs*.45,fs*.28,0,TAU);g.fill();}
     const s2=Math.floor(t),tc=`0:${String(Math.floor(s2/60)).padStart(2,'0')}:${String(s2%60).padStart(2,'0')}`;g.textBaseline='bottom';g.fillStyle='rgba(0,0,0,.7)';g.fillText('SP '+tc,pad+2,H-pad+2);g.fillStyle='#fff';g.fillText('SP '+tc,pad,H-pad);g.restore();}}
 function vignette(g,W,H,a){const gr=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.55);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,`rgba(0,0,0,${a})`);g.fillStyle=gr;g.fillRect(0,0,W,H);}
 function drawStamp(g,W,H){const tx=(S.stampText||'').trim();if(!tx)return;const fs=Math.max(12,Math.round(H*.065)),pad=Math.round(H*.065);g.save();g.font=`${fs}px ${OSDFONT}`;g.textAlign='right';g.textBaseline='bottom';
@@ -658,7 +666,7 @@ const DEMOS=[
 
 /* ---------- the project ---------- */
 const DEF=()=>({v:1,clips:[{id:'d0',kind:'demo',demo:0,name:DEMOS[0].name,len:3},{id:'d1',kind:'demo',demo:1,name:DEMOS[1].name,len:3,tr:{type:'channel',dur:1}},{id:'d2',kind:'demo',demo:2,name:DEMOS[2].name,len:3,tr:{type:'tape',dur:2}}],
-  defTr:'channel',start:'tvon',end:'tvoff',osd:true,look:'none',stamp:false,stampText:defStamp(),zoom:true,sound:true,sfx:.7,shape:'first',fit:'fill',res:'1080',fmt:'mp4'});
+  defTr:'channel',start:'tvon',end:'tvoff',osd:true,lab:{...LABDEF},lcol:'classic',lsize:'m',look:'none',stamp:false,stampText:defStamp(),zoom:true,sound:true,sfx:.7,shape:'first',fit:'fill',res:'1080',fmt:'mp4'});
 let S=DEF(),NAMECODE=rndCode();
 const MEDIA={};/* id → {kind:'video'|'photo', blob, url, el (preview), xel (saving), img, w, h, dur, thumb, sound} */
 const onlyDemos=()=>S.clips.every(c=>c.kind==='demo');
@@ -668,7 +676,7 @@ function TL(){const cs=S.clips.filter(c=>c.kind==='demo'||MEDIA[c.id]),segs=[],w
   cs.forEach((c,i)=>{const len=clipLen(c);let tr=null,start=0;
     if(i>0){const p=segs[i-1],type=TR[c.tr&&c.tr.type]?c.tr.type:(TR[S.defTr]?S.defTr:'cut');let d=TR[type].d===0?0:clamp(c.tr&&c.tr.dur!=null?+c.tr.dur:TR[type].d,.2,4);
       d=Math.max(0,Math.min(d,len*.85,p.len-(p.trIn?p.trIn.d:0)-.1));start=p.end-d;
-      if(d>.05){tr={type,ws:start,d,rs:start,re:start+d,seed:i*101+7,ch:type==='channel'?3+(nch++):0};p.trOut=tr;wins.push(tr);}else start=p.end;}
+      if(d>.05){tr={type,ws:start,d,rs:start,re:start+d,seed:i*101+7,ch:type==='channel'?clamp(Math.round(+S.lab.ch0||3),0,999)+(nch++):0};p.trOut=tr;wins.push(tr);}else start=p.end;}
     segs.push({c,i,len,start,end:start+len,trIn:tr,trOut:null,fxIn:null,fxOut:null});});
   const total=segs.length?segs[segs.length-1].end:0;
   if(segs.length){const f=segs[0],l=segs[segs.length-1],fi=FXS[S.start],fo=FXE[S.end];
@@ -837,11 +845,32 @@ function renderClips(){const box=$('clipsF');box.innerHTML='';const tl=TL(),list
       S.clips.length>2?h('button',{type:'button',onclick:()=>{S.clips.forEach((c,i)=>{if(i){c.tr={type:otherTr(c.tr&&c.tr.type)}; c.tr.dur=TR[c.tr.type].d;}});changed();play(0);}},'🎲 Mix up the transitions'):null,
       S.clips.length>2?h('button',{type:'button',onclick:()=>{const f=S.clips[1].tr;S.clips.forEach((c,i)=>{if(i>1)c.tr={...f};});changed();}},'Use the first one everywhere'):null),
     h('p',{class:'help'},onlyDemos()?'These are samples to try the transitions on. Add your own videos or photos and they take their place.':'Drop more videos or photos here or on the preview. The 🎲 next to a transition picks another one; choosing one plays it in the preview.'));}
+/* a label box: typing changes it at once, and the preview jumps to where it shows */
+let lastLab='channel';
+function labF(k,label,set,where,ph,extra){const i=h('input',{type:'text',id:'lab-'+k,value:LB(k),placeholder:'Nothing',maxlength:'40',autocomplete:'off',spellcheck:'false'});
+  i.oninput=()=>{set(i.value);labEdited(where);if(document.activeElement!==i){const n=$('lab-'+k);if(n){n.focus();const e=n.value.length;try{n.setSelectionRange(e,e);}catch(x){}}}};const reset=h('button',{type:'button',class:'ib',title:'Back to '+ph,'aria-label':'Back to '+ph,onclick:()=>{S.lab[k]=LABDEF[k];if(k==='ch')S.lab.ch0=LABDEF.ch0;changed();labEdited(where);}},'↺');
+  return h('div',{class:'field'},h('label',{for:'lab-'+k},label),h('div',{class:'labrow'},i,extra||null,reset));}
+/* shows the spot in the preview where that label appears (or plays it when that transition isn't in the video yet) */
+function labEdited(where){lastLab=where;save();if(playing){return;}const tl=TL();let t=null;
+  if(where==='rec'){if(S.look!=='cam'){S.look='cam';renderOpts();toast('The REC label shows with the Camcorder look, so that’s on now.');}t=Math.max(PT,.5);}
+  else{const w=tl.wins.find(w=>where==='stop'?w.type==='tape'&&w.end:where==='play'?w.type==='tape'&&!w.end:w.type===where);
+    if(w){const T=TR[w.type];t=where==='nosignal'?w.ws+.5*w.d:Math.max(w.rs,w.ws+(w.end&&T.lend!=null?T.lend:T.lfrom)*w.d)+.15;}}
+  if(t!=null){if(!S.osd&&where!=='nosignal'&&where!=='rec'){S.osd=true;renderOpts();}PT=clamp(t,0,Math.max(0,tl.total-.01));}schedule();}
 function renderOpts(){renderClips();const tl=TL();
   const sf=$('startF');sf.innerHTML='';
   sf.append(selF('o-start','At the start',Object.entries(FXS).map(([k,v])=>[k,v.name]),S.start,v=>{S.start=v;changed();play(0);}),
     selF('o-end','At the end',Object.entries(FXE).map(([k,v])=>[k,v.name]),S.end,v=>{S.end=v;changed();play(Math.max(0,TL().total-2.2));}),
-    chk('o-osd','Show the TV and tape labels (CH 03, PLAY ▶, II PAUSE)',S.osd,v=>{S.osd=v;changed();}));
+    chk('o-osd',`Show the TV and tape labels (${chLabel(clamp(Math.round(+S.lab.ch0||3),0,999))}, ${LB('play')}, ${LB('pause')})`,S.osd,v=>{S.osd=v;changed();}),
+    h('h5',{class:'sub'},'Words on screen'),
+    labF('ch','Channel change',v=>{S.lab.ch=v;},'channel','CH {n}',h('input',{type:'number',id:'lab-ch0',min:0,max:999,value:S.lab.ch0,'aria-label':'First channel number',title:'First channel number',oninput:e=>{S.lab.ch0=e.target.value;labEdited('channel');}})),
+    labF('play','Tape change, starting',v=>{S.lab.play=v;},'play','PLAY ▶'),
+    labF('stop','Tape stopping, at the end',v=>{S.lab.stop=v;},'stop','STOP ■'),
+    labF('pause','Paused tape',v=>{S.lab.pause=v;},'pause','II PAUSE'),
+    labF('nosig','No signal',v=>{S.lab.nosig=v;},'nosignal','NO SIGNAL'),
+    labF('rec','Camcorder look',v=>{S.lab.rec=v;},'rec','REC'),
+    h('p',{class:'help'},'{n} is the channel number, counting up from the number beside it with each channel change. Leave a box empty to show nothing there. ↺ puts the words back.'),
+    segF('o-lcol','Label color',[['classic','Classic'],['white','White'],['green','Green'],['yellow','Yellow'],['cyan','Cyan'],['orange','Orange']],S.lcol,v=>{S.lcol=v;changed();labEdited(lastLab);}),
+    segF('o-lsize','Label size',[['s','Small'],['m','Medium'],['l','Large']],S.lsize,v=>{S.lsize=v;changed();labEdited(lastLab);}));
   const lf=$('lookF');lf.innerHTML='';
   lf.append(segF('o-look','Over the whole video',Object.entries(LOOKS),S.look,v=>{S.look=v;changed();}),
     h('p',{class:'help'},{none:'Your clips as they are.',vhs:'Softer colors, shifted red and blue, grain and a wobbling bottom edge, like a home video tape.',crt:'Scan lines, dark corners and a rounded screen, like an old television.',bw:'An old black and white television, with scan lines.',cam:'A VHS camcorder: grain, REC and a running tape counter.'}[S.look]),
@@ -930,7 +959,7 @@ function writeState(){if(!restored)return Promise.resolve();return DB.tx('readwr
 function save(){clearTimeout(saveT);saveT=setTimeout(writeState,500);PTUNDO.note();}
 function flushAutosave(){clearTimeout(saveT);return writeState();}
 async function restore(){try{const st=await DB.tx('readonly',s=>s.get('current'));
-    if(st&&st.S&&Array.isArray(st.S.clips)){const d=DEF();const s={...d,...st.S};const keep=[];
+    if(st&&st.S&&Array.isArray(st.S.clips)){const d=DEF();const s={...d,...st.S,lab:{...d.lab,...(st.S.lab||{})}};const keep=[];
       for(const c of s.clips){if(c.kind==='demo'){keep.push(c);continue;}const rec=await DB.tx('readonly',x=>x.get('clip:'+c.id));if(!rec||!rec.blob)continue;say(`Opening ${c.name}…`);
         const m=await openMedia(rec.blob);if(!m)continue;MEDIA[c.id]=m;c.dur=m.dur;keep.push(c);}
       s.clips=keep.length?keep:d.clips;S=s;say('');

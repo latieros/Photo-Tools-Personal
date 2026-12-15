@@ -38,6 +38,7 @@ A small set of personal browser tools for dressing up photos, making short video
 | [Video Layers](#video-layers) | Puts pictures, videos, text, music and your voice together and exports a new video or GIF. Automatic background removal, green screen, motion paths with keyframes and one-tap layouts. |
 | [Delivery Reel](#delivery-reel) | Plays out an order from a made-up delivery app, from placed to delivered, and ends on the delivered screen. A courier chat on the way and a doorstep photo or video that opens full screen. |
 | [Live Stream](#live-stream) | A made-up live stream: your video or a drawn game with a running chat, alerts for subs, raids and tips, a face cam, and comments flying across the screen. |
+| [Video Transitions](#video-transitions) | Joins your videos and photos into one video with old-TV and tape transitions between them: channel changes, tape swaps, static, the TV switching off and on, no signal, rolling pictures and more, each with its own sound. A VHS or old-TV look over everything, and a date stamp. |
 | [Visual Novel](#visual-novel) | Scenes with characters, expressions and choices that branch. Play it in the page, export a video of a path, or save a playable file anyone can open. |
 | [Motion Comic](#motion-comic) | Panels pop in, then their bubbles, with sound words, speed lines, cut-ins and page turns. Scrolls like a webtoon or turns pages like a book. |
 | [Outfit Tags](#outfit-tags) | Reads the outfit in a photo or a piece of anime art and turns it into Danbooru tags or prompts for AI image generators, with characters, series and named outfits. Sends the photo to an AI model to read it. |
@@ -324,6 +325,23 @@ A made-up live stream, played out as a video: a stream with a running chat, pop-
 ### Export
 - **Length** from 3 to 60 seconds, alert and chat sounds on or off, and a shuffle for the timing.
 - **Formats:** MP4, WebM or GIF, full or half size. **Screenshot** saves the moment under the playhead as a picture.
+
+---
+
+## Video Transitions
+
+Joins your videos and photos into one video, with a transition between each one. Made for the old-TV and home-video feel, with the usual fades too.
+
+- **Clips:** add videos and photos (pick several at once, drop them on the page or paste them). Put them in order with ↑ ↓, cut the start and end of each video, choose how long each photo shows (with an optional slow zoom), and mute any clip with its 🔊 button. Three drawn sample clips are there to try it on until you add your own.
+- **Transitions:** one between each pair of clips, with its own length (0.2 to 3 seconds):
+  - **Old TV and tape:** **Channel change** (the picture breaks into snow and the next channel rolls in, with the green channel number), **Tape change** (the tape tears up, the blue screen shows PLAY ▶ and the next clip comes in with tracking noise), **TV off and on** (the picture shrinks to a line and a dot, then opens up again), **Static**, **No signal** (color bars), **Rolling picture**, **Tape tracking**, **Paused tape** (the picture freezes with II PAUSE and noise bars) and **Digital glitch**.
+  - **Classic:** crossfade, fade through black, camera flash, film burn, whip pan and a straight cut.
+  - 🎲 picks another one, choosing one plays it in the preview, **Mix up the transitions** gives every gap a different one, and **Use the first one everywhere** copies the first.
+- **Start and end:** open with the TV switching on, static, the tape starting or a fade in, and close with the TV switching off, static, the tape stopping or a fade out. The TV and tape labels (CH 03, PLAY ▶, II PAUSE, STOP ■) can be turned off.
+- **Look:** over the whole video: VHS tape (softer colors, shifted red and blue, grain, a wobbling bottom edge), Old TV (scan lines and a rounded screen), Black and white TV, or Camcorder (REC and a tape counter). Add a date stamp in the corner with your own words.
+- **Sound:** the clips' own sound fades or cuts with each transition, and every transition has its own sound (static, tape clunks and motor, the TV thump, a test tone, a shutter click, a whoosh). Turn the transition sounds up, down or off.
+- **Size and format:** like the first clip, 16:9, 9:16, 1:1, 4:5 or 4:3; clips of another shape fill the frame or show whole with black bars; 720p or 1080p; MP4 or WebM at 30 frames a second. **Use in Video Layers** passes the finished video on.
+- Your clips and settings are kept in the browser, so they're still there next time.
 
 ---
 
@@ -1128,7 +1146,7 @@ Open each tool once while you're online so everything, fonts included, is saved 
 
 ## Sharing into the tools
 
-- **Android:** after installing the app, open a photo, video or sound in your gallery (or any app), tap **Share** and choose **Photo Tools**. A page shows what you shared and which tools can take it: the Splitter and Outfit Tags for photos, Frame Studio and the Scrubber for photos and videos, Video Layers and Chat Reel for all three.
+- **Android:** after installing the app, open a photo, video or sound in your gallery (or any app), tap **Share** and choose **Photo Tools**. A page shows what you shared and which tools can take it: the Splitter and Outfit Tags for photos, Frame Studio and the Scrubber for photos and videos, Video Layers and Chat Reel for all three, and Video Transitions for photos and videos.
 - **iPhone:** iOS doesn't let web apps appear in the Share menu. Use **Add photo** in any tool, which opens your photo library.
 - **Between tools:** after exporting in Photo Frame Studio, tap **Split for X** or **Use in Video Layers**; after exporting in Chat Reel, tap **Use in Video Layers**. The result is carried straight over. This works on the website and in the installed app.
 
